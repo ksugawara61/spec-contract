@@ -78,5 +78,8 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
+  },
+  "dependencies": {
+    "oxc-parser": "^0.162.0"
   }
 }

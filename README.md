@@ -201,6 +201,57 @@ Run it after vitest:
 }
 ```
 
+## `spec-contract sync`
+
+Prefer plain `it` to `specIt`? `spec-contract sync` writes the test file from the spec file, and keeps it in step as the spec changes.
+A person or a coding agent then fills in each test.
+
+```sh
+spec-contract sync src/features/todo-add/spec.ts
+```
+
+```ts
+// src/features/todo-add/test.ts
+import { describe, it } from "vitest";
+
+describe("TodoAdd", () => {
+  it(
+    "When open the add screen / Then a form to enter the title is shown",
+    { meta: { specContractCaseId: "todo-add.render.form" } },
+    () => {
+      // When open the add screen
+      // Then a form to enter the title is shown
+    },
+  );
+});
+```
+
+- The test file is `test.ts` next to the spec file, or `test.tsx` when it exists. `--test <file-name>` names another.
+- Each feature gets a `describe` named after its id in PascalCase, such as `TodoAdd` for `todo-add`. `--describe <name>` names it, such as the component's name.
+- A test is matched to its case by `meta.specContractCaseId`, which the reporter reads too. Tests without it are left alone.
+
+On a test file that exists, `sync` changes only what the spec changed:
+
+| The spec                     | The test file                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| declares a case with no test | gets a skeleton at the end of the feature's `describe`                                                  |
+| changes a case's sentences   | gets the new title. A body that still holds only comments gets the new comments; other bodies are kept. |
+| no longer declares a case    | loses the test                                                                                          |
+
+`spec-contract sync --check` writes nothing, and exits with 1 when a test file is out of step. Run it in CI next to the coverage check.
+
+The spec file is read without running it, so its `defineSpec` calls must use literals: a string feature id, and string sentences.
+
+The tests `sync` writes pass `meta` to `it`, which needs Vitest 4.1 or later.
+To typecheck `meta.specContractCaseId`, load `spec-contract/vitest` or `spec-contract/reporter` in the TypeScript program, such as from a `.d.ts` file:
+
+```ts
+// src/spec-contract.d.ts
+import type {} from "spec-contract/vitest";
+```
+
+A `vitest.config.ts` that imports `spec-contract/reporter` does the same when the tsconfig includes it.
+
 ## License
 
 MIT

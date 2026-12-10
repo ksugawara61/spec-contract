@@ -220,3 +220,6 @@ export const specItEach = <
 };
 
 export const specIt = Object.assign(specItCase, { each: specItEach });
+
+/** Re-exported so that loading this entry also types `meta.specContractCaseId` */
+export type { SpecContractTaskMeta } from "./vitest-meta.ts";

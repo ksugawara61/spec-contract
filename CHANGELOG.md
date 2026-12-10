@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `spec-contract sync <spec-file>` writes a plain vitest test file from a spec file: one `describe` per feature, and one `it` per case whose title is the case's sentence, whose `meta.specContractCaseId` is the case's id, and whose body is `// Given …` comments to fill in. On an existing file it adds tests for new cases, renames tests whose case changed and removes tests whose case is gone. `--check` only reports, and exits with 1 when the file is out of step. The tests it writes need Vitest 4.1 or later.
+- `meta.specContractCaseId` is typed on vitest's `TaskMeta` once `spec-contract/vitest` or `spec-contract/reporter` is loaded by the TypeScript program.
+
 ## 0.0.1
 
 First release.
