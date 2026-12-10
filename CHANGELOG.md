@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.1
+
 First release.
 The API was extracted from the [curio](https://github.com/ksugawara61/curio) monorepo, where it ran as `@curio/spec`.
 
