@@ -50,18 +50,33 @@ type YieldsRunFn<When, Given> = (
   ctx: TestContext,
 ) => void | Promise<void>;
 
+/**
+ * One phase for a single sentence, or `never` when `Yields` is `never`.
+ * Indexing a mapped type gives `never` without a conditional type.
+ */
+type SinglePhase<Yields extends string, RunFn> = {
+  [Desc in Yields]: SpecItPhase<Desc, RunFn>;
+}[Yields];
+
 type MapYieldsToPhases<Yields extends readonly string[], RunFn> = {
   [I in keyof Yields]: SpecItPhase<Yields[I] & string, RunFn>;
 };
 
-/** An array of phases when the case's `yields` is an array, otherwise one phase */
-type YieldsPhase<
-  Case extends SpecCase,
-  When,
-  Given,
-> = Case["yields"] extends readonly string[]
-  ? MapYieldsToPhases<Case["yields"], YieldsRunFn<When, Given>>
-  : SpecItPhase<Case["yields"] & string, YieldsRunFn<When, Given>>;
+/**
+ * An array of phases when the case's `yields` is an array, otherwise one phase.
+ *
+ * It is a union of both shapes rather than a conditional type: under a
+ * conditional type, the `run` functions in an array lose their contextual
+ * type while `When` is still being inferred, so a destructured parameter such
+ * as `run: ({ created }) => …` fails to typecheck. The shape that does not
+ * apply is `never`.
+ */
+type YieldsPhase<Case extends SpecCase, When, Given> =
+  | SinglePhase<Extract<Case["yields"], string>, YieldsRunFn<When, Given>>
+  | MapYieldsToPhases<
+      Extract<Case["yields"], readonly string[]>,
+      YieldsRunFn<When, Given>
+    >;
 
 /**
  * The phases of one case, without the `given` requirement.
@@ -144,9 +159,15 @@ type YieldsEachPhase<
   Row extends SpecItEachRow,
   When,
   Given,
-> = Case["yields"] extends readonly string[]
-  ? MapYieldsToPhases<Case["yields"], YieldsEachRunFn<Row, When, Given>>
-  : SpecItPhase<Case["yields"] & string, YieldsEachRunFn<Row, When, Given>>;
+> =
+  | SpecItPhase<
+      Extract<Case["yields"], string>,
+      YieldsEachRunFn<Row, When, Given>
+    >
+  | MapYieldsToPhases<
+      Extract<Case["yields"], readonly string[]>,
+      YieldsEachRunFn<Row, When, Given>
+    >;
 
 /** Same as `SpecItPhaseBodies`, but every `run` receives the row first */
 type SpecItEachPhaseBodies<

@@ -13,8 +13,13 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { formatSpecCase, type SpecCase } from "./index.ts";
 import { SPEC_META_KEY } from "./meta.ts";
+import {
+  phaseLinesOf,
+  SYNC_LOCALES,
+  type SyncLocale,
+  testTitleOf,
+} from "./sentence.ts";
 import {
   type DeclaredCase,
   type DeclaredSpec,
@@ -41,13 +46,14 @@ export type SyncPlan = {
 type SyncOptions = {
   check: boolean;
   describe: string | undefined;
+  locale: SyncLocale;
   testFileName: string | undefined;
   specFiles: string[];
 };
 
 type Edit = { start: number; end: number; text: string };
 
-export const SYNC_USAGE = `Usage: spec-contract sync <spec-file ...> [--check] [--test <file-name>] [--describe <name>]
+export const SYNC_USAGE = `Usage: spec-contract sync <spec-file ...> [--check] [--locale en|ja] [--test <file-name>] [--describe <name>]
 
 Writes the test file next to each spec file (test.ts, or test.tsx when it
 exists) with one \`it\` per declared case, and keeps it in step: adds tests
@@ -55,6 +61,7 @@ for new cases, renames tests whose case changed, and removes tests whose case
 is gone. Tests are matched by meta.${SPEC_META_KEY}.
 
   --check            write nothing, and exit with 1 when the file is not in step
+  --locale en|ja     the language of the test titles and comments (default: en)
   --test <file-name> the test file's name, next to the spec file
   --describe <name>  the describe name for a new block (default: the feature
                      id in PascalCase, such as TodoAdd for todo-add)`;
@@ -66,33 +73,38 @@ const pascalCase = (featureId: string): string =>
     .map((word) => word[0]?.toUpperCase() + word.slice(1))
     .join("");
 
-/** One comment line per phase, in the order `formatSpecCase` prints them */
-export const phaseLinesOf = ({ given, when, yields }: SpecCase): string[] => {
-  const yieldsList = typeof yields === "string" ? [yields] : yields;
-  return [
-    ...(given === undefined ? [] : [`// Given ${given}`]),
-    `// When ${when}`,
-    ...yieldsList.map((y, i) => `// ${i === 0 ? "Then" : "And"} ${y}`),
-  ];
+export type SyncStyle = {
+  /** The describe name for a new block. Defaults to the feature id in PascalCase */
+  describe?: string;
+  locale: SyncLocale;
 };
 
-const renderTest = ({ specCase, specId }: DeclaredCase, indent: string) =>
+const renderTest = (
+  { specCase, specId }: DeclaredCase,
+  indent: string,
+  { locale }: SyncStyle,
+) =>
   [
-    `${indent}it(${JSON.stringify(formatSpecCase(specCase))}, { meta: { ${SPEC_META_KEY}: ${JSON.stringify(specId)} } }, () => {`,
-    ...phaseLinesOf(specCase).map((line) => `${indent}  ${line}`),
+    `${indent}it(${JSON.stringify(testTitleOf(specCase, locale))}, { meta: { ${SPEC_META_KEY}: ${JSON.stringify(specId)} } }, () => {`,
+    ...phaseLinesOf(specCase, locale).map((line) => `${indent}  ${line}`),
     `${indent}});`,
   ].join("\n");
 
-const renderDescribe = (name: string, cases: DeclaredCase[], indent = "") =>
+const renderDescribe = (
+  name: string,
+  cases: DeclaredCase[],
+  style: SyncStyle,
+) =>
   [
-    `${indent}describe(${JSON.stringify(name)}, () => {`,
-    cases.map((declared) => renderTest(declared, `${indent}  `)).join("\n\n"),
-    `${indent}});`,
+    `describe(${JSON.stringify(name)}, () => {`,
+    cases.map((declared) => renderTest(declared, "  ", style)).join("\n\n"),
+    "});",
   ].join("\n");
 
 export const planSync = (
   specs: DeclaredSpec[],
   tests: ManagedTest[],
+  locale: SyncLocale,
 ): SyncPlan => {
   const declared = specs.flatMap(({ cases }) => cases);
   const declaredById = new Map(declared.map((item) => [item.specId, item]));
@@ -102,7 +114,8 @@ export const planSync = (
     removed: tests.filter(({ specId }) => !declaredById.has(specId)),
     renamed: tests.flatMap((test) => {
       const item = declaredById.get(test.specId);
-      return item === undefined || formatSpecCase(item.specCase) === test.title
+      return item === undefined ||
+        testTitleOf(item.specCase, locale) === test.title
         ? []
         : [{ declared: item, test }];
     }),
@@ -115,16 +128,17 @@ const lineStartOf = (source: string, offset: number) =>
 const renameEdits = (
   source: string,
   { declared, test }: SyncPlan["renamed"][number],
+  locale: SyncLocale,
 ): Edit[] => {
   const title: Edit = {
     ...test.titleRange,
-    text: JSON.stringify(formatSpecCase(declared.specCase)),
+    text: JSON.stringify(testTitleOf(declared.specCase, locale)),
   };
   if (!test.isSkeleton) return [title];
   const indent = /^[ \t]*/.exec(
     source.slice(lineStartOf(source, test.statementRange.start)),
   )?.[0];
-  const lines = phaseLinesOf(declared.specCase).map(
+  const lines = phaseLinesOf(declared.specCase, locale).map(
     (line) => `${indent}  ${line}`,
   );
   return [
@@ -164,9 +178,10 @@ const insertEdit = (
   source: string,
   describe: DescribeBlock,
   cases: DeclaredCase[],
+  style: SyncStyle,
 ): Edit => {
   const tests = cases
-    .map((declared) => renderTest(declared, `${describe.indent}  `))
+    .map((declared) => renderTest(declared, `${describe.indent}  `, style))
     .join("\n\n");
   const lineStart = lineStartOf(source, describe.closingBrace);
   const onOwnLine =
@@ -208,7 +223,7 @@ const addEdits = (
   testSource: TestSource,
   specs: DeclaredSpec[],
   added: DeclaredCase[],
-  describeName: string | undefined,
+  style: SyncStyle,
 ): Edit[] => {
   const addedIds = new Set(added.map(({ specId }) => specId));
   const edits: Edit[] = [];
@@ -216,17 +231,17 @@ const addEdits = (
   for (const spec of specs) {
     const cases = spec.cases.filter(({ specId }) => addedIds.has(specId));
     if (cases.length === 0) continue;
-    const name = describeName ?? pascalCase(spec.featureId);
+    const name = style.describe ?? pascalCase(spec.featureId);
     const describe = targetDescribe(testSource.describes, spec.featureId, name);
     if (describe === undefined) {
       createsDescribe = true;
       edits.push({
         end: source.length,
         start: source.length,
-        text: `${source.endsWith("\n") ? "" : "\n"}\n${renderDescribe(name, cases)}\n`,
+        text: `${source.endsWith("\n") ? "" : "\n"}\n${renderDescribe(name, cases, style)}\n`,
       });
     } else {
-      edits.push(insertEdit(source, describe, cases));
+      edits.push(insertEdit(source, describe, cases, style));
     }
   }
   const imports = importEdit(
@@ -249,14 +264,14 @@ const applyEdits = (source: string, edits: Edit[]): string =>
 export const syncTestFile = (
   specs: DeclaredSpec[],
   current: { fileName: string; source: string } | undefined,
-  describeName?: string,
+  style: SyncStyle = { locale: "en" },
 ): { plan: SyncPlan; content: string | undefined } => {
   if (current === undefined) {
-    const plan = planSync(specs, []);
+    const plan = planSync(specs, [], style.locale);
     const blocks = specs
       .filter(({ cases }) => cases.length > 0)
       .map(({ cases, featureId }) =>
-        renderDescribe(describeName ?? pascalCase(featureId), cases),
+        renderDescribe(style.describe ?? pascalCase(featureId), cases, style),
       );
     return {
       content: `import { describe, it } from "vitest";\n\n${blocks.join("\n\n")}\n`,
@@ -264,11 +279,13 @@ export const syncTestFile = (
     };
   }
   const testSource = readTestSource(current.fileName, current.source);
-  const plan = planSync(specs, testSource.tests);
+  const plan = planSync(specs, testSource.tests, style.locale);
   const edits = [
-    ...plan.renamed.flatMap((renamed) => renameEdits(current.source, renamed)),
+    ...plan.renamed.flatMap((renamed) =>
+      renameEdits(current.source, renamed, style.locale),
+    ),
     ...plan.removed.map((test) => removeEdit(current.source, test)),
-    ...addEdits(current.source, testSource, specs, plan.added, describeName),
+    ...addEdits(current.source, testSource, specs, plan.added, style),
   ];
   return {
     content: edits.length === 0 ? undefined : applyEdits(current.source, edits),
@@ -280,17 +297,23 @@ const parseArgs = (args: string[]): SyncOptions | string => {
   const options: SyncOptions = {
     check: false,
     describe: undefined,
+    locale: "en",
     specFiles: [],
     testFileName: undefined,
   };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i] ?? "";
     if (arg === "--check") options.check = true;
-    else if (arg === "--test" || arg === "--describe") {
+    else if (arg === "--test" || arg === "--describe" || arg === "--locale") {
       const value = args[i + 1];
       if (value === undefined) return `${arg} needs a value`;
       if (arg === "--test") options.testFileName = value;
-      else options.describe = value;
+      else if (arg === "--describe") options.describe = value;
+      else {
+        const locale = SYNC_LOCALES.find((item) => item === value);
+        if (locale === undefined) return `unknown locale ${value}`;
+        options.locale = locale;
+      }
       i += 1;
     } else if (arg.startsWith("-")) return `unknown option ${arg}`;
     else options.specFiles.push(arg);
@@ -337,7 +360,10 @@ export const runSync = (args: string[], output: SyncOutput): number => {
             source: readFileSync(testFile, "utf8"),
           }
         : undefined;
-      const { content, plan } = syncTestFile(specs, current, options.describe);
+      const { content, plan } = syncTestFile(specs, current, {
+        describe: options.describe,
+        locale: options.locale,
+      });
       if (content === undefined) {
         output.log(`${testFile}: in step`);
         continue;

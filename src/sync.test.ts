@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readDeclaredSpecs } from "./spec-source.ts";
-import { runSync, syncTestFile } from "./sync.ts";
+import { runSync, type SyncStyle, syncTestFile } from "./sync.ts";
 
 const specSource = `import { defineSpec } from "spec-contract";
 
@@ -29,22 +29,22 @@ export const spec = defineSpec("todo-add", {
 
 const specs = readDeclaredSpecs("spec.ts", specSource);
 
-const sync = (source: string | undefined, describeName?: string) =>
+const sync = (source: string | undefined, style?: SyncStyle) =>
   syncTestFile(
     specs,
     source === undefined ? undefined : { fileName: "test.ts", source },
-    describeName,
+    style,
   );
 
 const generated = `import { describe, it } from "vitest";
 
 describe("TodoAdd", () => {
-  it("When open the add screen / Then a form is shown", { meta: { specContractCaseId: "todo-add.render.form" } }, () => {
+  it("when open the add screen, then a form is shown", { meta: { specContractCaseId: "todo-add.render.form" } }, () => {
     // When open the add screen
     // Then a form is shown
   });
 
-  it("Given a title is entered / When submit the form / Then the todo is created / And the screen goes back", { meta: { specContractCaseId: "todo-add.submit.ok" } }, () => {
+  it("given a title is entered, when submit the form, then the todo is created and the screen goes back", { meta: { specContractCaseId: "todo-add.submit.ok" } }, () => {
     // Given a title is entered
     // When submit the form
     // Then the todo is created
@@ -103,9 +103,9 @@ describe("syncTestFile", () => {
   });
 
   it("names the describe block from the option", () => {
-    expect(sync(undefined, "<TodoAdd />").content).toContain(
-      'describe("<TodoAdd />", () => {',
-    );
+    expect(
+      sync(undefined, { describe: "<TodoAdd />", locale: "en" }).content,
+    ).toContain('describe("<TodoAdd />", () => {');
   });
 
   it("changes nothing when the file is in step", () => {
@@ -117,7 +117,7 @@ describe("syncTestFile", () => {
 
   it("adds a skeleton for a new case at the end of the describe block", () => {
     const withoutSubmit = generated.replace(
-      /\n\n {2}it\("Given[\s\S]*?\n {2}\}\);/,
+      /\n\n {2}it\("given[\s\S]*?\n {2}\}\);/,
       "",
     );
 
@@ -127,8 +127,8 @@ describe("syncTestFile", () => {
   it("renames a test whose case changed, and keeps a body that was filled in", () => {
     const filled = generated
       .replace(
-        "When open the add screen / Then a form is shown",
-        "When open / Then shown",
+        "when open the add screen, then a form is shown",
+        "when open, then shown",
       )
       .replace(
         "    // When open the add screen\n    // Then a form is shown\n",
@@ -141,15 +141,15 @@ describe("syncTestFile", () => {
       "todo-add.render.form",
     ]);
     expect(content).toContain(
-      'it("When open the add screen / Then a form is shown", { meta: { specContractCaseId: "todo-add.render.form" } }, () => {\n    render();',
+      'it("when open the add screen, then a form is shown", { meta: { specContractCaseId: "todo-add.render.form" } }, () => {\n    render();',
     );
   });
 
   it("rewrites the comments of a renamed test that is still a skeleton", () => {
     const stale = generated
       .replace(
-        "When open the add screen / Then a form is shown",
-        "When open / Then shown",
+        "when open the add screen, then a form is shown",
+        "when open, then shown",
       )
       .replace("    // When open the add screen\n", "    // When open\n");
 
@@ -175,6 +175,40 @@ describe("syncTestFile", () => {
     );
 
     expect(sync(withHelper).content).toBeUndefined();
+  });
+
+  it("words titles and comments in Japanese with the ja locale", () => {
+    const [ja] = readDeclaredSpecs(
+      "spec.ts",
+      `export const spec = defineSpec("todo-add", {
+        "submit.ok": {
+          given: "タイトルを入力済み",
+          when: "フォームを送信する",
+          yields: ["やることが作成される", "前の画面に戻る"],
+        },
+      });`,
+    );
+
+    expect(syncTestFile(ja ? [ja] : [], undefined, { locale: "ja" }).content)
+      .toBe(`import { describe, it } from "vitest";
+
+describe("TodoAdd", () => {
+  it("タイトルを入力済みの状態で、フォームを送信すると、やることが作成される、前の画面に戻る", { meta: { specContractCaseId: "todo-add.submit.ok" } }, () => {
+    // 前提: タイトルを入力済み
+    // 操作: フォームを送信する
+    // 結果: やることが作成される
+    // 結果: 前の画面に戻る
+  });
+});
+`);
+  });
+
+  it("renames every test when the locale changes", () => {
+    expect(
+      sync(generated, { locale: "ja" }).plan.renamed.map(
+        ({ test }) => test.specId,
+      ),
+    ).toEqual(["todo-add.render.form", "todo-add.submit.ok"]);
   });
 
   it("adds a describe block and the missing vitest import to a file without one", () => {
@@ -219,7 +253,7 @@ describe("runSync", () => {
   it("updates test.tsx when it exists", () => {
     writeFileSync(
       testFile("test.tsx"),
-      generated.replace(/\n\n {2}it\("Given[\s\S]*?\n {2}\}\);/, ""),
+      generated.replace(/\n\n {2}it\("given[\s\S]*?\n {2}\}\);/, ""),
     );
 
     expect(runSync([specFile()], output)).toBe(0);
@@ -237,6 +271,18 @@ describe("runSync", () => {
 
     expect(runSync([specFile(), "--check"], output)).toBe(0);
     expect(logs).toEqual([`${testFile()}: in step`]);
+  });
+
+  it("--locale ja writes Japanese titles", () => {
+    expect(runSync([specFile(), "--locale", "ja"], output)).toBe(0);
+    expect(readFileSync(testFile(), "utf8")).toContain(
+      'it("open the add screenと、a form is shown"',
+    );
+  });
+
+  it("rejects an unknown locale", () => {
+    expect(runSync([specFile(), "--locale", "fr"], output)).toBe(1);
+    expect(errors[0]).toContain("unknown locale fr");
   });
 
   it("exits with 1 without a spec file", () => {

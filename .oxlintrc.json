@@ -48,6 +48,7 @@
               "spec-source.ts",
               "test-source.ts",
               "sync.ts",
+              "sentence.ts",
               "cli.ts",
               "*.test.ts"
             ],
@@ -360,6 +361,43 @@
       }
     },
     {
+      "files": ["src/sentence.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "sentence.ts",
+            "imports": [
+              {
+                "from": "./index.ts",
+                "typeOnly": true
+              }
+            ],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "testTitleOf",
+                "returns": ["string"]
+              },
+              {
+                "kind": "function",
+                "name": "phaseLinesOf"
+              },
+              {
+                "kind": "constant",
+                "name": "SYNC_LOCALES"
+              },
+              {
+                "kind": "type",
+                "name": "SyncLocale"
+              }
+            ],
+            "declarations": ["constant", "function"]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/sync.ts"],
       "rules": {
         "file-contract/file-contract": [
@@ -375,10 +413,6 @@
                 "from": "node:path"
               },
               {
-                "from": "./index.ts",
-                "names": ["formatSpecCase"]
-              },
-              {
                 "from": "./meta.ts",
                 "names": ["SPEC_META_KEY"]
               },
@@ -389,6 +423,10 @@
               {
                 "from": "./test-source.ts",
                 "names": ["readTestSource"]
+              },
+              {
+                "from": "./sentence.ts",
+                "names": ["phaseLinesOf", "SYNC_LOCALES", "testTitleOf"]
               }
             ],
             "exports": [
@@ -404,10 +442,6 @@
               {
                 "kind": "function",
                 "name": "planSync"
-              },
-              {
-                "kind": "function",
-                "name": "phaseLinesOf"
               },
               {
                 "kind": "constant",

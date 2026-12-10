@@ -274,3 +274,69 @@ describe("SpecItPhases", () => {
     >();
   });
 });
+
+describe("specIt with destructured parameters", () => {
+  const destructured = defineSpec("destructured", {
+    many: {
+      given: "a title",
+      when: "add it",
+      yields: ["it is created", "the input is cleared"],
+    },
+  });
+
+  specIt(destructured, "many", {
+    given: { desc: "a title", run: () => ({ title: "milk" }) },
+    when: {
+      desc: "add it",
+      run: ({ title }) => ({ created: [title], input: "" }),
+    },
+    yields: [
+      {
+        desc: "it is created",
+        run: ({ created }, { title }) => {
+          expect(created).toEqual([title]);
+        },
+      },
+      {
+        desc: "the input is cleared",
+        run: ({ input }) => {
+          expect(input).toBe("");
+        },
+      },
+    ],
+  });
+
+  specIt.each(destructured, "many")([{ name: "row", title: "egg" }], {
+    given: { desc: "a title", run: ({ title }) => ({ title }) },
+    when: {
+      desc: "add it",
+      run: (_row, { title }) => ({ created: [title], input: "" }),
+    },
+    yields: [
+      {
+        desc: "it is created",
+        run: ({ title }, { created }) => {
+          expect(created).toEqual([title]);
+        },
+      },
+      {
+        desc: "the input is cleared",
+        run: (_row, { input }) => {
+          expect(input).toBe("");
+        },
+      },
+    ],
+  });
+
+  it("still requires every sentence of yields, in order", () => {
+    expectTypeOf<
+      SpecItPhases<
+        (typeof destructured)["cases"]["many"],
+        unknown,
+        unknown
+      >["yields"]
+    >().toExtend<
+      readonly [{ desc: "it is created" }, { desc: "the input is cleared" }]
+    >();
+  });
+});

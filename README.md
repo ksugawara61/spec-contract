@@ -216,7 +216,7 @@ import { describe, it } from "vitest";
 
 describe("TodoAdd", () => {
   it(
-    "When open the add screen / Then a form to enter the title is shown",
+    "when open the add screen, then a form to enter the title is shown",
     { meta: { specContractCaseId: "todo-add.render.form" } },
     () => {
       // When open the add screen
@@ -225,6 +225,25 @@ describe("TodoAdd", () => {
   );
 });
 ```
+
+The title reads as one sentence: `given …, when …, then … and …`.
+`--locale ja` words the titles and comments in Japanese:
+
+```ts
+it(
+  "タイトルを入力済みの状態で、フォームを送信すると、やることが作成される、前の画面に戻る",
+  { meta: { specContractCaseId: "todo-add.submit.ok" } },
+  () => {
+    // 前提: タイトルを入力済み
+    // 操作: フォームを送信する
+    // 結果: やることが作成される
+    // 結果: 前の画面に戻る
+  },
+);
+```
+
+In Japanese, `given` is followed by `の状態で` and `when` by `と`, so write `given` as a state (`タイトルを入力済み`) and `when` in the dictionary form of a verb (`フォームを送信する`).
+Use the same `--locale` with `--check`: a title in the other language counts as out of step.
 
 - The test file is `test.ts` next to the spec file, or `test.tsx` when it exists. `--test <file-name>` names another.
 - Each feature gets a `describe` named after its id in PascalCase, such as `TodoAdd` for `todo-add`. `--describe <name>` names it, such as the component's name.
