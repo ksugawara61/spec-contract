@@ -1,1 +1,205 @@
 # spec-contract
+
+Declare a feature's test cases as a typed spec, in Given / When / Then.
+Write each test against one case, and fail CI when a case has no passing test.
+
+A spec agreed on in an issue or a review stays in the code as a `spec.ts`, not as a checklist in a comment.
+The test repeats the spec's sentences, and TypeScript checks that the two match.
+
+```ts
+// src/features/todo-add/spec.ts
+import { defineSpec } from "spec-contract";
+
+export const spec = defineSpec("todo-add", {
+  "render.form": {
+    when: "open the add screen",
+    yields: "a form to enter the title is shown",
+  },
+  "submit.ok": {
+    given: "a title is entered",
+    when: "submit the form",
+    yields: "the todo is created and the screen goes back",
+  },
+});
+```
+
+```tsx
+// src/features/todo-add/test.tsx
+import { specIt } from "spec-contract/vitest";
+import { spec } from "./spec";
+
+specIt(spec, "submit.ok", {
+  given: {
+    desc: "a title is entered",
+    run: async () => {
+      const { back } = await mockUseRouter();
+      render(<TodoAdd />);
+      fillTitle("Buy milk");
+      return { back };
+    },
+  },
+  when: {
+    desc: "submit the form",
+    run: () => fireEvent.click(screen.getByRole("button", { name: "Add" })),
+  },
+  yields: {
+    desc: "the todo is created and the screen goes back",
+    run: async (_when, { back }) => {
+      expect(await screen.findByText("Todo added")).toBeInTheDocument();
+      expect(back).toHaveBeenCalled();
+    },
+  },
+});
+```
+
+```text
+$ vitest run && spec-contract
+
+📋 Spec Coverage: .
+==================================================
+Mode:       full
+Spec files: 1
+Satisfied:  1
+
+❌ Uncovered spec cases (write a test with specIt for each):
+  todo-add:
+    - todo-add.render.form: When open the add screen / Then a form to enter the title is shown
+```
+
+## Install
+
+```sh
+npm install --save-dev spec-contract
+```
+
+Node.js 20.19 or later is required.
+`spec-contract/vitest` and `spec-contract/reporter` need [Vitest](https://vitest.dev/) 3.2 or later.
+
+## Entry points
+
+| Import                   | What it has                                    | Depends on      |
+| ------------------------ | ---------------------------------------------- | --------------- |
+| `spec-contract`          | `defineSpec`, `formatSpecCase` and their types | nothing         |
+| `spec-contract/vitest`   | `specIt`, `specIt.each`                        | vitest          |
+| `spec-contract/reporter` | `specCoverageReporter`                         | Node.js, vitest |
+| `spec-contract` command  | Fails when a case is uncovered or unknown      | Node.js         |
+
+The main entry imports nothing, so a `spec.ts` can be loaded by Storybook or any bundler without pulling in vitest.
+
+## `defineSpec`
+
+`defineSpec(featureId, cases)` declares the cases of one feature.
+Each key of `cases` names a case, and the case has these fields:
+
+| Field    | Description                                                          |
+| -------- | -------------------------------------------------------------------- |
+| `given`  | The precondition. Omit it for a case without one.                    |
+| `when`   | **Required.** The action. One per case.                              |
+| `yields` | **Required.** The observable outcome. An array for several outcomes. |
+
+`yields` is Gherkin's Then.
+It is named so that keys sorted alphabetically (`given` < `when` < `yields`), such as by a `sort-keys` lint rule, still read in Gherkin order.
+
+`spec.caseId(key)` returns the case's id, `"<featureId>.<key>"`.
+It accepts only declared keys.
+
+`formatSpecCase(case)` formats a case as one line.
+Test names and reports use it, so they always match the spec:
+
+```ts
+formatSpecCase({
+  given: "a title is entered",
+  when: "submit the form",
+  yields: ["the todo is created", "the screen goes back"],
+});
+// "Given a title is entered / When submit the form / Then the todo is created / And the screen goes back"
+```
+
+## `specIt`
+
+`specIt(spec, key, phases)` registers one case as a vitest test.
+Each phase is `{ desc, run }`: `desc` repeats the spec's sentence, and `run` implements it.
+
+- `desc` must equal the spec's sentence. Change one side only, and the typecheck fails.
+- The test is named with `formatSpecCase`. There is no name argument, so the spec is the only source.
+- `given` is required when the case declares `given`, and not allowed otherwise.
+- `when` receives the value `given` returned. `yields` receives the value `when` returned and the value `given` returned.
+- Every `run` receives vitest's test context last, for `onTestFinished` and the like.
+- When the case's `yields` is an array, write `yields` as an array of phases in the same order. They run one after another.
+
+`specIt.each(spec, key)(rows, phases)` runs one case over several rows, one test per row.
+Each row needs a `name`, which is appended to the test's name, and every `run` receives the row first:
+
+```ts
+specIt.each(spec, "validation.title")(
+  [
+    { name: "empty", title: "" },
+    { name: "spaces only", title: "   " },
+  ],
+  {
+    given: { desc: "the title is blank", run: (row) => fillTitle(row.title) },
+    when: { desc: "submit the form", run: () => submit() },
+    yields: {
+      desc: "an error is shown",
+      run: async () => expect(await screen.findByRole("alert")).toBeVisible(),
+    },
+  },
+);
+```
+
+`specIt` calls `annotate(caseId, "spec")` in the test, which the reporter reads.
+
+## `specCoverageReporter`
+
+Add the reporter to the vitest config:
+
+```ts
+// vitest.config.ts
+import { specCoverageReporter } from "spec-contract/reporter";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    reporters: ["default", specCoverageReporter({ specDir: "src/features" })],
+  },
+});
+```
+
+| Option          | Description                                                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`          | `"full"` (default) checks every spec file under `specDir`. `"related"` checks only the spec files next to the test files that ran, for partial runs. |
+| `specDir`       | Where to look for spec files. Defaults to `src`, under vitest's root.                                                                                |
+| `outputFile`    | Where to write the report. Defaults to `coverage/spec-coverage.json`, under vitest's root.                                                           |
+| `specFileName`  | The file name of a spec. Defaults to `"spec.ts"`.                                                                                                    |
+| `testFileNames` | The file names of the tests next to a spec, used by `"related"`. Defaults to `["test.ts", "test.tsx"]`.                                              |
+
+The reporter loads every spec file, and sorts the declared cases into:
+
+- **satisfied**: a passing test annotated the case.
+- **uncovered**: no passing test annotated the case.
+- **unknown**: a test annotated an id that no spec declares.
+
+It prints the result and writes it as JSON, but never fails the run: a vitest reporter cannot.
+The `spec-contract` command does that.
+
+## The `spec-contract` command
+
+```sh
+spec-contract [project-path ...]
+```
+
+Reads `<project-path>/coverage/spec-coverage.json` and exits with 1 when any case is uncovered or unknown.
+The project path defaults to the current directory.
+Run it after vitest:
+
+```json
+{
+  "scripts": {
+    "test": "vitest run && spec-contract"
+  }
+}
+```
+
+## License
+
+MIT
