@@ -1,6 +1,6 @@
 {
   "name": "spec-contract",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Declare test cases as a typed spec in Given / When / Then, tie each vitest test to a case, and fail CI when a case has no passing test.",
   "keywords": [
     "bdd",
