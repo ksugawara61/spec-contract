@@ -39,7 +39,7 @@
           {
             "allowed": [
               "index.ts",
-              "annotation.ts",
+              "meta.ts",
               "vitest.ts",
               "report.ts",
               "reporter.ts",
@@ -78,16 +78,24 @@
       }
     },
     {
-      "files": ["src/annotation.ts"],
+      "files": ["src/meta.ts"],
       "rules": {
         "file-contract/file-contract": [
           "error",
           {
-            "role": "annotation.ts",
+            "role": "meta.ts",
             "exports": [
               {
                 "kind": "constant",
-                "name": "SPEC_ANNOTATION_TYPE"
+                "name": "SPEC_META_KEY"
+              },
+              {
+                "kind": "function",
+                "name": "setSpecCaseId"
+              },
+              {
+                "kind": "function",
+                "name": "specCaseIdOf"
               }
             ]
           }
@@ -111,7 +119,8 @@
                 "names": ["formatSpecCase"]
               },
               {
-                "from": "./annotation.ts"
+                "from": "./meta.ts",
+                "names": ["setSpecCaseId"]
               }
             ],
             "exports": [
@@ -192,7 +201,8 @@
                 "typeOnly": true
               },
               {
-                "from": "./annotation.ts"
+                "from": "./meta.ts",
+                "names": ["specCaseIdOf"]
               },
               {
                 "from": "./index.ts",

@@ -53,9 +53,9 @@ describe("specIt", () => {
         expect(ctx.task.name).toBe(
           "Given タイトルを入力済み / When フォームを送信する / Then やることが作成され前の画面に戻る",
         );
-        expect(ctx.task.annotations).toMatchObject([
-          { message: "todo-add.submit.ok", type: "spec" },
-        ]);
+        expect(ctx.task.meta).toEqual({
+          specContractCaseId: "todo-add.submit.ok",
+        });
       },
     },
   });
@@ -76,9 +76,9 @@ describe("specIt", () => {
         expect(ctx.task.name).toBe(
           "When 追加画面を開く / Then タイトルを入力できるフォームが表示される",
         );
-        expect(ctx.task.annotations).toMatchObject([
-          { message: "todo-add.render.form", type: "spec" },
-        ]);
+        expect(ctx.task.meta).toEqual({
+          specContractCaseId: "todo-add.render.form",
+        });
       },
     },
   });
@@ -114,9 +114,9 @@ describe("specIt（複数 yields）", () => {
           executedYields.push("yields[1]");
           expect(whenResult).toBe(" を検証した");
           expect(givenResult).toEqual({ title: "" });
-          expect(ctx.task.annotations).toMatchObject([
-            { message: "todo-add.validation.title-required", type: "spec" },
-          ]);
+          expect(ctx.task.meta).toEqual({
+            specContractCaseId: "todo-add.validation.title-required",
+          });
         },
       },
     ],
@@ -153,9 +153,9 @@ describe("specIt.each", () => {
         expect(ctx.task.name).toBe(
           `Given タイトルを入力済み / When フォームを送信する / Then やることが作成され前の画面に戻る / ${row.name}`,
         );
-        expect(ctx.task.annotations).toMatchObject([
-          { message: "todo-add.submit.ok", type: "spec" },
-        ]);
+        expect(ctx.task.meta).toEqual({
+          specContractCaseId: "todo-add.submit.ok",
+        });
       },
     },
   });
@@ -174,9 +174,9 @@ describe("specIt.each", () => {
           expect(ctx.task.name).toBe(
             `When 追加画面を開く / Then タイトルを入力できるフォームが表示される / ${row.name}`,
           );
-          expect(ctx.task.annotations).toMatchObject([
-            { message: "todo-add.render.form", type: "spec" },
-          ]);
+          expect(ctx.task.meta).toEqual({
+            specContractCaseId: "todo-add.render.form",
+          });
         },
       },
     },
@@ -208,9 +208,9 @@ describe("specIt.each", () => {
           run: (_row, whenResult, givenResult, ctx) => {
             expect(whenResult).toBe(" を検証した");
             expect(givenResult).toEqual({ title: "" });
-            expect(ctx.task.annotations).toMatchObject([
-              { message: "todo-add.validation.title-required", type: "spec" },
-            ]);
+            expect(ctx.task.meta).toEqual({
+              specContractCaseId: "todo-add.validation.title-required",
+            });
           },
         },
       ],

@@ -2,19 +2,19 @@
  * `specIt`: registers a case of a spec as a vitest test, written in the same
  * given / when / yields phases as the spec.
  *
- * It names the test with `formatSpecCase` and calls `annotate()` with the
- * case's spec id, so neither can be forgotten or mistyped.
+ * It names the test with `formatSpecCase` and stores the case's spec id in the
+ * test's meta for the reporter, so neither can be forgotten or mistyped.
  * It depends on vitest, so it is a subpath (`spec-contract/vitest`) and never
  * part of the main entry.
  */
 import { it, type TestContext } from "vitest";
-import { SPEC_ANNOTATION_TYPE } from "./annotation.ts";
 import {
   formatSpecCase,
   type Spec,
   type SpecCase,
   type SpecCases,
 } from "./index.ts";
+import { setSpecCaseId } from "./meta.ts";
 
 /**
  * One phase: `desc` is the sentence from the spec and `run` implements it.
@@ -115,7 +115,7 @@ const specItCase = <
   >;
 
   it(formatSpecCase(spec.cases[key]), async (ctx) => {
-    await ctx.annotate(spec.caseId(key), SPEC_ANNOTATION_TYPE);
+    setSpecCaseId(ctx.task.meta, spec.caseId(key));
     // Without given, Given resolves to undefined, as the caller's type says.
     const givenResult = (await given?.run(ctx)) as Awaited<Given>;
     const whenResult = await when.run(givenResult, ctx);
@@ -176,7 +176,7 @@ export type SpecItEachPhases<
 /**
  * Runs one case of a spec over several rows of data, one test per row.
  *
- * Every row annotates the same spec id; the case counts as covered when any
+ * Every row covers the same spec id; the case counts as covered when any
  * of them passes.
  *
  * It is curried like `it.each`: `spec` and `key` come first, so `Cases[Key]`
@@ -207,7 +207,7 @@ export const specItEach = <
 
     for (const row of rows) {
       it(`${baseSentence} / ${row.name}`, async (ctx) => {
-        await ctx.annotate(spec.caseId(key), SPEC_ANNOTATION_TYPE);
+        setSpecCaseId(ctx.task.meta, spec.caseId(key));
         const givenResult = (await given?.run(row, ctx)) as Awaited<Given>;
         const whenResult = await when.run(row, givenResult, ctx);
         const yieldsList = Array.isArray(yields) ? yields : [yields];

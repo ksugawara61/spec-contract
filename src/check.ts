@@ -19,7 +19,7 @@ export const USAGE = `Usage: spec-contract [project-path ...]
 
 Reads <project-path>/coverage/spec-coverage.json, written by the
 spec-contract/reporter vitest reporter, and exits with 1 when a declared
-case is not covered or a test annotates an undeclared spec id.
+case is not covered or a test names an undeclared spec id.
 The project path defaults to the current directory.`;
 
 const featureIdOf = (specId: string): string => specId.split(".")[0] ?? "";

@@ -28,15 +28,13 @@ const spec = defineSpec("todo-add", {
   },
 });
 
-type Annotation = { message: string; type: string };
-
 const createTestCase = (
   moduleId: string,
-  annotations: Annotation[] = [],
+  meta: Record<string, unknown> = {},
   state: "passed" | "failed" = "passed",
 ): TestCase =>
   ({
-    annotations: () => annotations,
+    meta: () => meta,
     module: { moduleId },
     result: () => ({ state }),
   }) as unknown as TestCase;
@@ -81,12 +79,12 @@ describe("specCoverageReporter", () => {
     const featureDir = join(rootDir, "src", "features", "todo-add");
     const specFile = writeSpecFile(featureDir);
 
+    const testFile = join(featureDir, "test.tsx");
+
     const report = await run({}, [
-      createTestCase(join(featureDir, "test.tsx"), [
-        { message: "todo-add.render.form", type: "spec" },
-        { message: "todo-add.removed", type: "spec" },
-        { message: "unrelated", type: "notice" },
-      ]),
+      createTestCase(testFile, { specContractCaseId: "todo-add.render.form" }),
+      createTestCase(testFile, { specContractCaseId: "todo-add.removed" }),
+      createTestCase(testFile, { unrelated: true }),
     ]);
 
     expect(report).toEqual({
@@ -111,7 +109,7 @@ describe("specCoverageReporter", () => {
     const report = await run({}, [
       createTestCase(
         join(featureDir, "test.ts"),
-        [{ message: "todo-add.render.form", type: "spec" }],
+        { specContractCaseId: "todo-add.render.form" },
         "failed",
       ),
     ]);

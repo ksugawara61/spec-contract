@@ -147,7 +147,8 @@ specIt.each(spec, "validation.title")(
 );
 ```
 
-`specIt` calls `annotate(caseId, "spec")` in the test, which the reporter reads.
+`specIt` stores the case's id in the test's `meta`, which the reporter reads.
+It does not use `annotate()`, so reporters such as GitHub Actions do not print a notice for every test.
 
 ## `specCoverageReporter`
 
@@ -175,9 +176,9 @@ export default defineConfig({
 
 The reporter loads every spec file, and sorts the declared cases into:
 
-- **satisfied**: a passing test annotated the case.
-- **uncovered**: no passing test annotated the case.
-- **unknown**: a test annotated an id that no spec declares.
+- **satisfied**: a passing test covers the case.
+- **uncovered**: no passing test covers the case.
+- **unknown**: a test names an id that no spec declares.
 
 It prints the result and writes it as JSON, but never fails the run: a vitest reporter cannot.
 The `spec-contract` command does that.

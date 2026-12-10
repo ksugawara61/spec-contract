@@ -21,16 +21,16 @@ pnpm test:e2e    # builds dist/ and runs it through vitest and the spec-contract
 `.oxlintrc.json` gives every file in `src/` a role with [eslint-plugin-file-contract](https://github.com/ksugawara61/eslint-plugin-file-contract), and lists what each role may import, export and declare.
 `allowed-files` lists the files that may exist in `src/`.
 
-| File            | Role                                                                                                  |
-| --------------- | ----------------------------------------------------------------------------------------------------- |
-| `index.ts`      | The main entry. It imports nothing, so a spec file can be bundled without vitest or Node.js modules.  |
-| `annotation.ts` | The `annotate()` type shared by `specIt` and the reporter.                                            |
-| `vitest.ts`     | `spec-contract/vitest`. Only `it` from vitest, and only `formatSpecCase` from the main entry.         |
-| `report.ts`     | The report's schema and its file I/O.                                                                 |
-| `reporter.ts`   | `spec-contract/reporter`. Types only from `vitest/node`, so the reporter does not load vitest itself. |
-| `check.ts`      | Decides the command's exit code. It returns the code instead of exiting, so it can be tested.         |
-| `cli.ts`        | The `spec-contract` command: it calls `runCheck` and `process.exit`, and nothing else.                |
-| `*.test.ts`     | Tests. No `let` at the top level: keep the state of a suite inside its `describe`.                    |
+| File          | Role                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| `index.ts`    | The main entry. It imports nothing, so a spec file can be bundled without vitest or Node.js modules.  |
+| `meta.ts`     | How `specIt` passes a test's spec id to the reporter, through the test's `meta`.                      |
+| `vitest.ts`   | `spec-contract/vitest`. Only `it` from vitest, and only `formatSpecCase` from the main entry.         |
+| `report.ts`   | The report's schema and its file I/O.                                                                 |
+| `reporter.ts` | `spec-contract/reporter`. Types only from `vitest/node`, so the reporter does not load vitest itself. |
+| `check.ts`    | Decides the command's exit code. It returns the code instead of exiting, so it can be tested.         |
+| `cli.ts`      | The `spec-contract` command: it calls `runCheck` and `process.exit`, and nothing else.                |
+| `*.test.ts`   | Tests. No `let` at the top level: keep the state of a suite inside its `describe`.                    |
 
 To add a file or change what a file may do, change `.oxlintrc.json` in the same PR, so the review covers the contract too.
 

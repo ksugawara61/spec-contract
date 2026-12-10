@@ -1,6 +1,6 @@
 /**
  * A vitest reporter that matches the cases declared in spec files against the
- * `annotate()` calls made by `specIt`, and writes the result as JSON.
+ * tests registered with `specIt`, and writes the result as JSON.
  *
  * It only collects. The `spec-contract` command reads the JSON and fails the
  * check. It depends on Node.js and vitest, so it is a subpath
@@ -9,8 +9,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import type { Reporter, TestCase, TestProject, Vitest } from "vitest/node";
-import { SPEC_ANNOTATION_TYPE } from "./annotation.ts";
 import { formatSpecCase, type Spec, type SpecCases } from "./index.ts";
+import { specCaseIdOf } from "./meta.ts";
 import {
   DEFAULT_REPORT_PATH,
   type SpecCoverageMode,
@@ -38,7 +38,7 @@ export type SpecCoverageReporterOptions = {
   testFileNames?: string[];
 };
 
-type CollectedAnnotation = {
+type CoveredCase = {
   specId: string;
   passed: boolean;
 };
@@ -75,12 +75,12 @@ const buildReport = (
   mode: SpecCoverageMode,
   specFiles: string[],
   declaredSentences: Map<string, string>,
-  annotations: CollectedAnnotation[],
+  coveredCases: CoveredCase[],
 ): SpecCoverageReport => {
   const declaredIds = [...declaredSentences.keys()];
-  const annotatedIds = new Set(annotations.map(({ specId }) => specId));
+  const coveredIds = new Set(coveredCases.map(({ specId }) => specId));
   const passedIds = new Set(
-    annotations.filter(({ passed }) => passed).map(({ specId }) => specId),
+    coveredCases.filter(({ passed }) => passed).map(({ specId }) => specId),
   );
   return {
     mode,
@@ -90,7 +90,7 @@ const buildReport = (
     ),
     specFiles: specFiles.toSorted(),
     uncovered: declaredIds.filter((id) => !passedIds.has(id)).toSorted(),
-    unknown: [...annotatedIds]
+    unknown: [...coveredIds]
       .filter((id) => !declaredSentences.has(id))
       .toSorted(),
   };
@@ -150,7 +150,7 @@ export const specCoverageReporter = (
   const testFileNames = new Set(
     options.testFileNames ?? ["test.ts", "test.tsx"],
   );
-  const annotations: CollectedAnnotation[] = [];
+  const coveredCases: CoveredCase[] = [];
   const executedTestDirs = new Set<string>();
   let project: TestProject | undefined;
   let root = process.cwd();
@@ -184,10 +184,8 @@ export const specCoverageReporter = (
         executedTestDirs.add(dirname(moduleId));
       }
       const passed = testCase.result().state === "passed";
-      for (const annotation of testCase.annotations()) {
-        if (annotation.type !== SPEC_ANNOTATION_TYPE) continue;
-        annotations.push({ passed, specId: annotation.message });
-      }
+      const specId = specCaseIdOf(testCase.meta());
+      if (specId !== undefined) coveredCases.push({ passed, specId });
     },
 
     async onTestRunEnd() {
@@ -205,7 +203,7 @@ export const specCoverageReporter = (
         mode,
         specFiles,
         new Map(declared.flat()),
-        annotations,
+        coveredCases,
       );
       writeSpecReport(
         resolve(root, options.outputFile ?? DEFAULT_REPORT_PATH),
