@@ -1,0 +1,333 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "ignorePatterns": ["dist/**", "test/e2e/fixture/**"],
+  "plugins": ["typescript", "unicorn", "import", "oxc", "node", "vitest"],
+  "jsPlugins": ["eslint-plugin-file-contract"],
+  "rules": {
+    "typescript/consistent-type-definitions": ["error", "type"],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/vitest.ts"],
+      "rules": {
+        "vitest/expect-expect": "off",
+        "vitest/valid-title": "off"
+      }
+    },
+    {
+      "files": ["src/*.test.ts"],
+      "rules": {
+        "vitest/no-standalone-expect": [
+          "error",
+          {
+            "additionalTestBlockFunctions": ["specIt", "specIt.each"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**"],
+      "rules": {
+        "file-contract/allowed-files": [
+          "error",
+          {
+            "allowed": [
+              "index.ts",
+              "meta.ts",
+              "vitest.ts",
+              "report.ts",
+              "reporter.ts",
+              "check.ts",
+              "cli.ts",
+              "*.test.ts"
+            ],
+            "scope": "src"
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/index.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "main entry index.ts",
+            "exports": [
+              {
+                "kind": "function",
+                "name": "defineSpec"
+              },
+              {
+                "kind": "function",
+                "name": "formatSpecCase"
+              },
+              {
+                "kind": "type",
+                "name": "Spec*"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/meta.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "meta.ts",
+            "exports": [
+              {
+                "kind": "constant",
+                "name": "SPEC_META_KEY"
+              },
+              {
+                "kind": "function",
+                "name": "setSpecCaseId"
+              },
+              {
+                "kind": "function",
+                "name": "specCaseIdOf"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/vitest.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "vitest entry vitest.ts",
+            "imports": [
+              {
+                "from": "vitest",
+                "names": ["it"]
+              },
+              {
+                "from": "./index.ts",
+                "names": ["formatSpecCase"]
+              },
+              {
+                "from": "./meta.ts",
+                "names": ["setSpecCaseId"]
+              }
+            ],
+            "exports": [
+              {
+                "kind": "constant",
+                "name": "specIt",
+                "call": ["Object.assign"]
+              },
+              {
+                "kind": "function",
+                "name": "specItEach"
+              },
+              {
+                "kind": "type",
+                "name": "SpecIt*"
+              }
+            ],
+            "declarations": ["function", "type"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/report.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "report.ts",
+            "imports": [
+              {
+                "from": "node:fs",
+                "names": ["mkdirSync", "readFileSync", "writeFileSync"]
+              },
+              {
+                "from": "node:path"
+              }
+            ],
+            "exports": [
+              {
+                "kind": "type",
+                "name": "SpecCoverage*"
+              },
+              {
+                "kind": "constant",
+                "name": "DEFAULT_REPORT_PATH"
+              },
+              {
+                "kind": "function",
+                "name": "reportPathOf"
+              },
+              {
+                "kind": "function",
+                "name": "*SpecReport"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/reporter.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "reporter entry reporter.ts",
+            "imports": [
+              {
+                "from": "node:fs",
+                "names": ["existsSync", "readdirSync"]
+              },
+              {
+                "from": "node:path"
+              },
+              {
+                "from": "vitest/node",
+                "typeOnly": true
+              },
+              {
+                "from": "./meta.ts",
+                "names": ["specCaseIdOf"]
+              },
+              {
+                "from": "./index.ts",
+                "names": ["formatSpecCase"]
+              },
+              {
+                "from": "./report.ts"
+              }
+            ],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "specCoverageReporter",
+                "returns": ["Reporter"]
+              },
+              {
+                "kind": "type",
+                "name": "SpecCoverageReporterOptions"
+              }
+            ],
+            "declarations": ["function", "type"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/check.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "check.ts",
+            "imports": [
+              {
+                "from": "node:fs",
+                "names": ["existsSync"]
+              },
+              {
+                "from": "./report.ts"
+              }
+            ],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "evaluateSpecReport"
+              },
+              {
+                "kind": "function",
+                "name": "runCheck",
+                "returns": ["number"]
+              },
+              {
+                "kind": "constant",
+                "name": "USAGE"
+              },
+              {
+                "kind": "type",
+                "name": "CheckOutput"
+              }
+            ],
+            "declarations": ["function"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/cli.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "command cli.ts",
+            "imports": [
+              {
+                "from": "./check.ts",
+                "names": ["runCheck"]
+              }
+            ],
+            "sideEffects": ["process.exit"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/*.test.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "test file",
+            "imports": [
+              {
+                "from": "vitest"
+              },
+              {
+                "from": "vitest/node",
+                "typeOnly": true
+              },
+              {
+                "from": "node:fs"
+              },
+              {
+                "from": "node:os",
+                "names": ["tmpdir"]
+              },
+              {
+                "from": "node:path"
+              },
+              {
+                "from": "./*.ts"
+              }
+            ],
+            "declarations": ["constant", "function", "type"],
+            "sideEffects": [
+              "afterEach",
+              "beforeEach",
+              "describe",
+              "it",
+              "it.each",
+              "specIt",
+              "specIt.each"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

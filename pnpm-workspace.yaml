@@ -1,0 +1,4 @@
+# vitest 3.2 (the oldest-peers CI job) pulls in esbuild. Its install script
+# is not needed: the binary comes from its platform package.
+allowBuilds:
+  esbuild: false

@@ -1,0 +1,82 @@
+{
+  "name": "spec-contract",
+  "version": "0.0.0",
+  "description": "Declare test cases as a typed spec in Given / When / Then, tie each vitest test to a case, and fail CI when a case has no passing test.",
+  "keywords": [
+    "bdd",
+    "gherkin",
+    "spec",
+    "specification",
+    "test-coverage",
+    "vitest",
+    "vitest-reporter"
+  ],
+  "homepage": "https://github.com/ksugawara61/spec-contract#readme",
+  "bugs": "https://github.com/ksugawara61/spec-contract/issues",
+  "license": "MIT",
+  "author": "k2o",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ksugawara61/spec-contract.git"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "default": "./dist/vitest.js"
+    },
+    "./reporter": {
+      "types": "./dist/reporter.d.ts",
+      "default": "./dist/reporter.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "spec-contract": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint",
+    "prepack": "pnpm build",
+    "test": "vitest run",
+    "test:e2e": "pnpm build && node --test test/e2e/*.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "eslint-plugin-file-contract": "^0.0.3",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "vitest": ">=3.2.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "packageManager": "pnpm@11.1.2",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
