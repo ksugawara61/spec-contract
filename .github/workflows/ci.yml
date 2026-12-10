@@ -35,8 +35,13 @@ jobs:
           node .github/scripts/verify-package.mjs "$RUNNER_TEMP"/spec-contract-*.tgz
 
   oldest-peers:
-    name: Vitest 3.2
+    name: Vitest ${{ matrix.vitest }}
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # 3.2: the oldest supported. 4.1: the first with `it(name, { meta }, fn)`,
+        # which the tests `spec-contract sync` writes use.
+        vitest: ["3.2", "4.1"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -45,7 +50,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm add --save-dev vitest@~3.2.0
+      - run: pnpm add --save-dev "vitest@~${{ matrix.vitest }}.0"
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm test:e2e

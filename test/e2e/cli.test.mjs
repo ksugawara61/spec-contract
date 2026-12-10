@@ -2,7 +2,7 @@
 // then the spec-contract command on the report.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,15 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const fixture = fileURLToPath(new URL("fixture", import.meta.url));
 const vitest = join(root, "node_modules", "vitest", "vitest.mjs");
 const cli = join(root, "dist", "cli.js");
+const tsc = join(root, "node_modules", "typescript", "bin", "tsc");
+
+// `it(name, { meta }, fn)` needs vitest 4.1 or later.
+const [major, minor] = JSON.parse(
+  readFileSync(join(root, "node_modules", "vitest", "package.json"), "utf8"),
+)
+  .version.split(".")
+  .map(Number);
+const supportsTestMeta = major > 4 || (major === 4 && minor >= 1);
 
 let project = "";
 
@@ -41,11 +50,24 @@ test("reports an uncovered case and fails the check", () => {
   assert.match(check.stdout, /todo-edit\.save\.ok: When save the todo/);
 });
 
-test("passes the check once every case has a passing test", () => {
-  rmSync(join(project, "src", "todo-edit"), { recursive: true });
-  assert.equal(run(vitest, ["run"]).status, 0);
+test(
+  "generates a test file the coverage check accepts",
+  { skip: !supportsTestMeta && "needs vitest 4.1 or later" },
+  () => {
+    const specFile = join("src", "todo-edit", "spec.ts");
+    const sync = run(cli, ["sync", specFile]);
+    assert.equal(sync.status, 0, sync.stderr);
+    assert.match(sync.stdout, /\+ todo-edit\.save\.ok/);
 
-  const check = run(cli, []);
-  assert.equal(check.status, 0, check.stdout);
-  assert.match(check.stdout, /All spec cases are covered!/);
-});
+    // The skeleton typechecks: `meta.specContractCaseId` is typed.
+    const typecheck = run(tsc, ["-p", "."]);
+    assert.equal(typecheck.status, 0, typecheck.stdout);
+
+    assert.equal(run(cli, ["sync", specFile, "--check"]).status, 0);
+
+    assert.equal(run(vitest, ["run"]).status, 0);
+    const check = run(cli, []);
+    assert.equal(check.status, 0, check.stdout);
+    assert.match(check.stdout, /All spec cases are covered!/);
+  },
+);

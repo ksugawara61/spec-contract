@@ -20,17 +20,23 @@ pnpm test:e2e    # builds dist/ and runs it through vitest and the spec-contract
 
 `.oxlintrc.json` gives every file in `src/` a role with [eslint-plugin-file-contract](https://github.com/ksugawara61/eslint-plugin-file-contract), and lists what each role may import, export and declare.
 `allowed-files` lists the files that may exist in `src/`.
+Only `spec-source.ts` and `test-source.ts` may import `oxc-parser`, so neither the main entry nor the vitest entries load the parser.
 
-| File          | Role                                                                                                  |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| `index.ts`    | The main entry. It imports nothing, so a spec file can be bundled without vitest or Node.js modules.  |
-| `meta.ts`     | How `specIt` passes a test's spec id to the reporter, through the test's `meta`.                      |
-| `vitest.ts`   | `spec-contract/vitest`. Only `it` from vitest, and only `formatSpecCase` from the main entry.         |
-| `report.ts`   | The report's schema and its file I/O.                                                                 |
-| `reporter.ts` | `spec-contract/reporter`. Types only from `vitest/node`, so the reporter does not load vitest itself. |
-| `check.ts`    | Decides the command's exit code. It returns the code instead of exiting, so it can be tested.         |
-| `cli.ts`      | The `spec-contract` command: it calls `runCheck` and `process.exit`, and nothing else.                |
-| `*.test.ts`   | Tests. No `let` at the top level: keep the state of a suite inside its `describe`.                    |
+| File             | Role                                                                                                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`       | The main entry. It imports nothing, so a spec file can be bundled without vitest or Node.js modules.                                                                  |
+| `meta.ts`        | How `specIt` and the tests `sync` writes pass a test's spec id to the reporter, through the test's `meta`.                                                            |
+| `vitest-meta.ts` | Types `meta.specContractCaseId` on vitest's `TaskMeta`. A module augmentation is not a statement `file-contract` can allow, so this is the one file with no contract. |
+| `vitest.ts`      | `spec-contract/vitest`. Only `it` from vitest, and only `formatSpecCase` from the main entry.                                                                         |
+| `report.ts`      | The report's schema and its file I/O.                                                                                                                                 |
+| `reporter.ts`    | `spec-contract/reporter`. Types only from `vitest/node`, so the reporter does not load vitest itself.                                                                 |
+| `spec-source.ts` | Reads the cases a spec file declares, with `oxc-parser`, without running the file.                                                                                    |
+| `test-source.ts` | Finds the tests `sync` manages in a test file, with `oxc-parser`.                                                                                                     |
+| `sentence.ts`    | How `sync` words a case: the test title and the phase comments, per locale.                                                                                           |
+| `sync.ts`        | `spec-contract sync`: plans and applies the edits to a test file.                                                                                                     |
+| `check.ts`       | Decides the command's exit code. It returns the code instead of exiting, so it can be tested.                                                                         |
+| `cli.ts`         | The `spec-contract` command: it calls `runCheck` or `runSync` and `process.exit`, and nothing else.                                                                   |
+| `*.test.ts`      | Tests. No `let` at the top level: keep the state of a suite inside its `describe`.                                                                                    |
 
 To add a file or change what a file may do, change `.oxlintrc.json` in the same PR, so the review covers the contract too.
 

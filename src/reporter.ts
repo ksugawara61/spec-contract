@@ -213,3 +213,6 @@ export const specCoverageReporter = (
     },
   };
 };
+
+/** Re-exported so that loading this entry also types `meta.specContractCaseId` */
+export type { SpecContractTaskMeta } from "./vitest-meta.ts";

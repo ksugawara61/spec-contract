@@ -40,10 +40,15 @@
             "allowed": [
               "index.ts",
               "meta.ts",
+              "vitest-meta.ts",
               "vitest.ts",
               "report.ts",
               "reporter.ts",
               "check.ts",
+              "spec-source.ts",
+              "test-source.ts",
+              "sync.ts",
+              "sentence.ts",
               "cli.ts",
               "*.test.ts"
             ],
@@ -121,6 +126,10 @@
               {
                 "from": "./meta.ts",
                 "names": ["setSpecCaseId"]
+              },
+              {
+                "from": "./vitest-meta.ts",
+                "typeOnly": true
               }
             ],
             "exports": [
@@ -136,6 +145,10 @@
               {
                 "kind": "type",
                 "name": "SpecIt*"
+              },
+              {
+                "kind": "type",
+                "name": "SpecContractTaskMeta"
               }
             ],
             "declarations": ["function", "type"]
@@ -210,6 +223,10 @@
               },
               {
                 "from": "./report.ts"
+              },
+              {
+                "from": "./vitest-meta.ts",
+                "typeOnly": true
               }
             ],
             "exports": [
@@ -221,6 +238,10 @@
               {
                 "kind": "type",
                 "name": "SpecCoverageReporterOptions"
+              },
+              {
+                "kind": "type",
+                "name": "SpecContractTaskMeta"
               }
             ],
             "declarations": ["function", "type"]
@@ -269,6 +290,174 @@
       }
     },
     {
+      "files": ["src/vitest-meta.ts"],
+      "rules": {
+        "typescript/consistent-type-definitions": "off",
+        "typescript/no-empty-interface": "off",
+        "typescript/no-empty-object-type": "off"
+      }
+    },
+    {
+      "files": ["src/spec-source.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "spec-source.ts",
+            "imports": [
+              {
+                "from": "oxc-parser",
+                "names": ["parseSync"]
+              },
+              {
+                "from": "./index.ts",
+                "typeOnly": true
+              }
+            ],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "readDeclaredSpecs"
+              },
+              {
+                "kind": "type",
+                "name": "Declared*"
+              }
+            ],
+            "declarations": ["function"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/test-source.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "test-source.ts",
+            "imports": [
+              {
+                "from": "oxc-parser",
+                "names": ["parseSync"]
+              },
+              {
+                "from": "./meta.ts",
+                "names": ["SPEC_META_KEY"]
+              }
+            ],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "readTestSource"
+              },
+              {
+                "kind": "type"
+              }
+            ],
+            "declarations": ["function", "type"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/sentence.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "sentence.ts",
+            "imports": [
+              {
+                "from": "./index.ts",
+                "typeOnly": true
+              }
+            ],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "testTitleOf",
+                "returns": ["string"]
+              },
+              {
+                "kind": "function",
+                "name": "phaseLinesOf"
+              },
+              {
+                "kind": "constant",
+                "name": "SYNC_LOCALES"
+              },
+              {
+                "kind": "type",
+                "name": "SyncLocale"
+              }
+            ],
+            "declarations": ["constant", "function"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/sync.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "sync.ts",
+            "imports": [
+              {
+                "from": "node:fs",
+                "names": ["existsSync", "readFileSync", "writeFileSync"]
+              },
+              {
+                "from": "node:path"
+              },
+              {
+                "from": "./meta.ts",
+                "names": ["SPEC_META_KEY"]
+              },
+              {
+                "from": "./spec-source.ts",
+                "names": ["readDeclaredSpecs"]
+              },
+              {
+                "from": "./test-source.ts",
+                "names": ["readTestSource"]
+              },
+              {
+                "from": "./sentence.ts",
+                "names": ["phaseLinesOf", "SYNC_LOCALES", "testTitleOf"]
+              }
+            ],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "runSync",
+                "returns": ["number"]
+              },
+              {
+                "kind": "function",
+                "name": "syncTestFile"
+              },
+              {
+                "kind": "function",
+                "name": "planSync"
+              },
+              {
+                "kind": "constant",
+                "name": "SYNC_USAGE"
+              },
+              {
+                "kind": "type",
+                "name": "Sync*"
+              }
+            ],
+            "declarations": ["function", "type"]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/cli.ts"],
       "rules": {
         "file-contract/file-contract": [
@@ -279,6 +468,10 @@
               {
                 "from": "./check.ts",
                 "names": ["runCheck"]
+              },
+              {
+                "from": "./sync.ts",
+                "names": ["runSync"]
               }
             ],
             "sideEffects": ["process.exit"]
