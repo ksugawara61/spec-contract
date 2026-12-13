@@ -74,15 +74,18 @@ npm install --save-dev spec-contract
 
 Node.js 20.19 or later is required.
 `spec-contract/vitest` and `spec-contract/reporter` need [Vitest](https://vitest.dev/) 3.2 or later.
+`spec-contract/playwright` and `spec-contract/playwright-reporter` need [Playwright](https://playwright.dev/) 1.50 or later.
 
 ## Entry points
 
-| Import                   | What it has                                    | Depends on      |
-| ------------------------ | ---------------------------------------------- | --------------- |
-| `spec-contract`          | `defineSpec`, `formatSpecCase` and their types | nothing         |
-| `spec-contract/vitest`   | `specIt`, `specIt.each`                        | vitest          |
-| `spec-contract/reporter` | `specCoverageReporter`                         | Node.js, vitest |
-| `spec-contract` command  | Fails when a case is uncovered or unknown      | Node.js         |
+| Import                              | What it has                                                                            | Depends on                |
+| ----------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- |
+| `spec-contract`                     | `defineSpec`, `formatSpecCase`, `defineScenario`, `formatScenarioStep` and their types | nothing                   |
+| `spec-contract/vitest`              | `specIt`, `specIt.each`                                                                | vitest                    |
+| `spec-contract/reporter`            | `specCoverageReporter`                                                                 | Node.js, vitest           |
+| `spec-contract/playwright`          | `scenarioTest`                                                                         | @playwright/test          |
+| `spec-contract/playwright-reporter` | The scenario coverage reporter (default export)                                        | Node.js, @playwright/test |
+| `spec-contract` command             | Fails when a case is uncovered or unknown                                              | Node.js                   |
 
 The main entry imports nothing, so a `spec.ts` can be loaded by Storybook or any bundler without pulling in vitest.
 
@@ -270,6 +273,96 @@ import type {} from "spec-contract/vitest";
 ```
 
 A `vitest.config.ts` that imports `spec-contract/reporter` does the same when the tsconfig includes it.
+
+## End-to-end scenarios
+
+A spec case is one action and its outcome.
+An end-to-end test follows a user through several pages, so it is a chain of them: a scenario.
+`defineScenario` declares one, and `scenarioTest` from `spec-contract/playwright` runs it as a Playwright test.
+
+```ts
+// src/e2e/read-post/scenario.ts
+import { defineScenario } from "spec-contract";
+
+export const scenario = defineScenario("read-post", {
+  description: "open a post from the list",
+  given: "the post list is open",
+  steps: [
+    { when: "open the first post", yields: "the post's title is shown" },
+    {
+      when: "go back to the list",
+      yields: ["the list is shown", "the post is marked as read"],
+    },
+  ],
+});
+```
+
+```ts
+// src/e2e/read-post/e2e.ts
+import { scenarioTest } from "spec-contract/playwright";
+import { scenario } from "./scenario";
+
+scenarioTest(scenario)
+  .given({
+    desc: "the post list is open",
+    run: async ({ page }) => {
+      await page.goto("/posts");
+      return postList(page);
+    },
+  })
+  .step({
+    when: { desc: "open the first post", run: (list) => list.openFirst() },
+    yields: {
+      desc: "the post's title is shown",
+      run: (post) => post.expectTitle(),
+    },
+  })
+  .step({
+    when: { desc: "go back to the list", run: (post) => post.back() },
+    yields: [
+      { desc: "the list is shown", run: (list) => list.expectVisible() },
+      { desc: "the post is marked as read", run: (list) => list.expectRead() },
+    ],
+  });
+```
+
+| Field         | Description                                                                        |
+| ------------- | ---------------------------------------------------------------------------------- |
+| `description` | **Required.** What the scenario is about. It names the test, so the logs show it.  |
+| `given`       | **Required.** Where the scenario starts.                                           |
+| `steps`       | **Required.** At least one `{ when, yields }`, in order. `yields` may be an array. |
+
+`scenarioTest(scenario)` takes the phases one call at a time:
+
+- `.given({ desc, run })` first, then one `.step({ when, yields })` per declared step, in the declared order.
+  Each step is a call because a value that flows from one step to the next cannot be inferred inside one array literal.
+- `desc` must equal the scenario's sentence, and a step out of order fails the typecheck. After the last step, `.step` is gone.
+- `when` receives what the previous phase returned, and `yields` receives what `when` returned.
+  Every `run` receives `{ context, page, request, testInfo }` last.
+- The test is named with the description. Each phase runs as a `test.step` named `Given …`, `When …`, `Then …` or `And …`, so HTML reports and traces read like the scenario.
+- The test fails at its start when `given` or a step is missing.
+
+### The scenario coverage reporter
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  reporter: [["list"], ["spec-contract/playwright-reporter", { mode: "full" }]],
+});
+```
+
+It reads every `scenario.ts` without running it, matches the scenarios against the tests that ran, writes `coverage/scenario-coverage.json`, and fails the run when a scenario has no passing test or a test names an undeclared scenario.
+A Playwright reporter can fail the run, so no separate command is needed.
+
+| Option             | Description                                                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mode`             | `"full"` (default) checks every scenario file under `scenarioDir`. `"related"` checks only the scenario files next to the test files that ran. |
+| `scenarioDir`      | Where to look for scenario files. Defaults to `src`, next to the Playwright config.                                                            |
+| `outputFile`       | Where to write the report. Defaults to `coverage/scenario-coverage.json`, next to the Playwright config.                                       |
+| `scenarioFileName` | The file name of a scenario. Defaults to `"scenario.ts"`.                                                                                      |
+| `testFileNames`    | The file names of the tests next to a scenario, used by `"related"`. Defaults to `["e2e.ts"]`.                                                 |
+
+`defineScenario` calls must use literals only, like `spec-contract sync` expects of `defineSpec`.
 
 ## License
 

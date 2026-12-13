@@ -16,3 +16,9 @@ export const specCaseIdOf = (meta: object): string | undefined => {
   const value: unknown = Reflect.get(meta, SPEC_META_KEY);
   return typeof value === "string" ? value : undefined;
 };
+
+/**
+ * How `scenarioTest` tells the Playwright reporter which scenario a test
+ * covers: an annotation of this type whose description is the scenario id.
+ */
+export const SCENARIO_ANNOTATION_TYPE = "spec-contract-scenario";

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `defineScenario` declares an end-to-end scenario: a `description`, where it starts (`given`) and a chain of `when` / `yields` steps, with every sentence kept as a literal type. `formatScenarioStep` formats one step.
+- `spec-contract/playwright`: `scenarioTest(scenario).given(…).step(…)` registers a scenario as one Playwright test named with its description. Each phase must repeat the scenario's sentence, the steps come in the declared order, and each step receives what the previous one returned. Every phase runs as a `test.step` named `Given …`, `When …`, `Then …`.
+- `spec-contract/playwright-reporter`: a Playwright reporter that matches the scenarios declared in `scenario.ts` files against the tests that ran, writes `coverage/scenario-coverage.json`, and fails the run when a scenario has no passing test.
+
 ## 0.0.2
 
 - `spec-contract sync <spec-file>` writes a plain vitest test file from a spec file: one `describe` per feature, and one `it` per case whose title reads as one sentence (`given …, when …, then …`), whose `meta.specContractCaseId` is the case's id, and whose body is `// Given …` comments to fill in. On an existing file it adds tests for new cases, renames tests whose case changed and removes tests whose case is gone. `--check` only reports, and exits with 1 when the file is out of step. `--locale ja` words the titles and comments in Japanese. The tests it writes need Vitest 4.1 or later.

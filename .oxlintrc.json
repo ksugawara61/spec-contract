@@ -4,7 +4,11 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "ignorePatterns": ["dist/**", "test/e2e/fixture/**"],
+  "ignorePatterns": [
+    "dist/**",
+    "test/e2e/fixture/**",
+    "test/e2e-playwright/fixture/**"
+  ],
   "plugins": ["typescript", "unicorn", "import", "oxc", "node", "vitest"],
   "jsPlugins": ["eslint-plugin-file-contract"],
   "rules": {
@@ -44,6 +48,8 @@
               "vitest.ts",
               "report.ts",
               "reporter.ts",
+              "playwright.ts",
+              "playwright-reporter.ts",
               "check.ts",
               "spec-source.ts",
               "test-source.ts",
@@ -76,6 +82,18 @@
               {
                 "kind": "type",
                 "name": "Spec*"
+              },
+              {
+                "kind": "function",
+                "name": "defineScenario"
+              },
+              {
+                "kind": "function",
+                "name": "formatScenarioStep"
+              },
+              {
+                "kind": "type",
+                "name": "Scenario*"
               }
             ]
           }
@@ -101,6 +119,10 @@
               {
                 "kind": "function",
                 "name": "specCaseIdOf"
+              },
+              {
+                "kind": "constant",
+                "name": "SCENARIO_ANNOTATION_TYPE"
               }
             ]
           }
@@ -250,6 +272,89 @@
       }
     },
     {
+      "files": ["src/playwright.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "playwright entry playwright.ts",
+            "imports": [
+              {
+                "from": "@playwright/test",
+                "names": ["test"]
+              },
+              {
+                "from": "./index.ts",
+                "typeOnly": true
+              },
+              {
+                "from": "./meta.ts",
+                "names": ["SCENARIO_ANNOTATION_TYPE"]
+              }
+            ],
+            "exports": [
+              {
+                "kind": "function",
+                "name": "scenarioTest"
+              },
+              {
+                "kind": "type",
+                "name": "Scenario*"
+              }
+            ],
+            "declarations": ["function", "type"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/playwright-reporter.ts"],
+      "rules": {
+        "file-contract/file-contract": [
+          "error",
+          {
+            "role": "playwright reporter entry playwright-reporter.ts",
+            "imports": [
+              {
+                "from": "node:fs",
+                "names": ["existsSync", "readdirSync", "readFileSync"]
+              },
+              {
+                "from": "node:path"
+              },
+              {
+                "from": "@playwright/test/reporter",
+                "typeOnly": true
+              },
+              {
+                "from": "./index.ts",
+                "names": ["formatScenarioStep"]
+              },
+              {
+                "from": "./meta.ts",
+                "names": ["SCENARIO_ANNOTATION_TYPE"]
+              },
+              {
+                "from": "./report.ts"
+              },
+              {
+                "from": "./spec-source.ts",
+                "names": ["readDeclaredScenarios"]
+              }
+            ],
+            "exports": [
+              {
+                "kind": "type",
+                "name": "ScenarioCoverageReporterOptions"
+              }
+            ],
+            "defaultExport": true,
+            "declarations": ["constant", "function"]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/check.ts"],
       "rules": {
         "file-contract/file-contract": [
@@ -317,7 +422,7 @@
             "exports": [
               {
                 "kind": "function",
-                "name": "readDeclaredSpecs"
+                "name": "readDeclared*"
               },
               {
                 "kind": "type",

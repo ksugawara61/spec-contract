@@ -4,3 +4,4 @@ coverage/
 *.tgz
 .DS_Store
 test/e2e/.tmp-*/
+test/e2e-playwright/.tmp-*/
