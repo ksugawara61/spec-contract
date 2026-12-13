@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.3
+
 - `defineScenario` declares an end-to-end scenario: a `description`, where it starts (`given`) and a chain of `when` / `yields` steps, with every sentence kept as a literal type. `formatScenarioStep` formats one step.
 - `spec-contract/playwright`: `scenarioTest(scenario).given(…).step(…)` registers a scenario as one Playwright test named with its description. Each phase must repeat the scenario's sentence, the steps come in the declared order, and each step receives what the previous one returned. Every phase runs as a `test.step` named `Given …`, `When …`, `Then …`.
 - `spec-contract/playwright-reporter`: a Playwright reporter that matches the scenarios declared in `scenario.ts` files against the tests that ran, writes `coverage/scenario-coverage.json`, and fails the run when a scenario has no passing test.
