@@ -1,5 +1,10 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { defineSpec, formatSpecCase } from "./index.ts";
+import {
+  defineScenario,
+  defineSpec,
+  formatScenarioStep,
+  formatSpecCase,
+} from "./index.ts";
 
 describe("defineSpec", () => {
   it("caseId が featureId とケースキーを連結した仕様 ID を返す", () => {
@@ -75,5 +80,44 @@ describe("formatSpecCase", () => {
     ],
   ])("%s", (_name, specCase, expected) => {
     expect(formatSpecCase(specCase)).toBe(expected);
+  });
+});
+
+describe("defineScenario", () => {
+  it("シナリオ ID と宣言をそのまま持つ", () => {
+    const scenario = defineScenario("read-post", {
+      description: "一覧から記事を開く",
+      given: "記事一覧を開いている",
+      steps: [{ when: "記事を押す", yields: "記事の詳細が表示される" }],
+    });
+
+    expect(scenario).toEqual({
+      description: "一覧から記事を開く",
+      given: "記事一覧を開いている",
+      scenarioId: "read-post",
+      steps: [{ when: "記事を押す", yields: "記事の詳細が表示される" }],
+    });
+  });
+
+  it("文をリテラル型のまま保つ", () => {
+    const scenario = defineScenario("read-post", {
+      description: "一覧から記事を開く",
+      given: "記事一覧を開いている",
+      steps: [{ when: "記事を押す", yields: "記事の詳細が表示される" }],
+    });
+
+    expectTypeOf(scenario.steps[0].when).toEqualTypeOf<"記事を押す">();
+    expectTypeOf(scenario.description).toEqualTypeOf<"一覧から記事を開く">();
+  });
+});
+
+describe("formatScenarioStep", () => {
+  it("When / Then / And の 1 行にする", () => {
+    expect(
+      formatScenarioStep({
+        when: "一覧に戻る",
+        yields: ["一覧が表示される", "既読になる"],
+      }),
+    ).toBe("When 一覧に戻る / Then 一覧が表示される / And 既読になる");
   });
 });
