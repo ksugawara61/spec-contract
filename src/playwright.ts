@@ -86,6 +86,52 @@ export type ScenarioStepBuilder<
     }
   : Record<never, never>;
 
+type AnyScenario = Scenario<string, ScenarioDefinition>;
+
+/**
+ * `given` of a scenario, written apart from `scenarioTest`:
+ *
+ * ```ts
+ * export const given = {
+ *   desc: "the post list is open",
+ *   run: async ({ page }) => postList(page),
+ * } as const satisfies ScenarioGivenOf<typeof scenario, PostList>;
+ * ```
+ *
+ * `Given` is what `run` resolves to, which the first step receives.
+ */
+export type ScenarioGivenOf<S extends AnyScenario, Given> = ScenarioPhase<
+  S["given"],
+  (fixtures: ScenarioFixtures) => Given | Promise<Given>
+>;
+
+/**
+ * One step of a scenario, chosen by its `when` sentence and written apart
+ * from `scenarioTest`:
+ *
+ * ```ts
+ * export const openFirstPost = {
+ *   when: { desc: "open the first post", run: (list) => list.openFirst() },
+ *   yields: { desc: "the post's title is shown", run: (post) => post.expectTitle() },
+ * } as const satisfies ScenarioStepOf<typeof scenario, "open the first post", PostList, Post>;
+ * ```
+ *
+ * `Previous` is what the previous phase resolved to, and `Result` is what
+ * `when` resolves to. A step is chosen by its sentence rather than its
+ * position, so adding a step does not shift the others. The order is still
+ * checked where the steps are passed to `scenarioTest`.
+ */
+export type ScenarioStepOf<
+  S extends AnyScenario,
+  When extends S["steps"][number]["when"],
+  Previous,
+  Result,
+> = ScenarioStepPhases<
+  Extract<S["steps"][number], { when: When }>,
+  Previous,
+  Result | Promise<Result>
+>;
+
 export type ScenarioGivenBuilder<Definition extends ScenarioDefinition> = {
   given: <Given>(
     phase: ScenarioPhase<

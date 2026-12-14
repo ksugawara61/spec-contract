@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `spec-contract/playwright`: `ScenarioGivenOf<typeof scenario, Given>` and `ScenarioStepOf<typeof scenario, When, Previous, Result>` type a scenario's `given` and one of its steps written in their own files, with `as const satisfies`. The step is chosen by its `when` sentence, the sentences are checked where the phase is written, and every `run` gets its parameters typed. `when` may return `Result` or a promise of it.
+
 ## 0.0.4
 
 - `spec-contract/playwright-reporter`: `mode: "related"` now finds the test files that ran. It read the test's location, which Playwright sets to this package, where `scenarioTest` calls `test`, so it checked no scenario. It now reads the title of the test's file suite.
