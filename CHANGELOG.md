@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.5
+
 - `spec-contract/playwright`: `ScenarioGivenOf<typeof scenario, Given>` and `ScenarioStepOf<typeof scenario, When, Previous, Result>` type a scenario's `given` and one of its steps written in their own files, with `as const satisfies`. The step is chosen by its `when` sentence, the sentences are checked where the phase is written, and every `run` gets its parameters typed. `when` may return `Result` or a promise of it.
 
 ## 0.0.4
