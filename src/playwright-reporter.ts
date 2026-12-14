@@ -14,6 +14,7 @@ import type {
   FullConfig,
   FullResult,
   Reporter,
+  Suite,
   TestCase,
   TestResult,
 } from "@playwright/test/reporter";
@@ -69,6 +70,19 @@ const declaredScenariosOf = (files: string[]): Map<string, string> =>
       ),
     ),
   );
+
+/**
+ * The test file a test belongs to. `scenarioTest` calls `test` from this
+ * package, so Playwright sets the locations of the test and of its file suite
+ * to this package. The file suite's title is still the test file, relative
+ * to the project's `testDir`.
+ */
+const testFileOf = (suite: Suite | undefined): string | undefined => {
+  if (suite === undefined) return undefined;
+  if (suite.type !== "file") return testFileOf(suite.parent);
+  const testDir = suite.project()?.testDir;
+  return testDir === undefined ? undefined : resolve(testDir, suite.title);
+};
 
 const buildReport = (
   mode: SpecCoverageMode,
@@ -158,8 +172,9 @@ function ScenarioCoverageReporter(
     },
 
     onTestEnd(testCase: TestCase, result: TestResult) {
-      if (testFileNames.has(basename(testCase.location.file))) {
-        executedTestDirs.add(dirname(testCase.location.file));
+      const testFile = testFileOf(testCase.parent);
+      if (testFile !== undefined && testFileNames.has(basename(testFile))) {
+        executedTestDirs.add(dirname(testFile));
       }
       for (const annotation of testCase.annotations) {
         if (
