@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.4
+
 - `spec-contract/playwright-reporter`: `mode: "related"` now finds the test files that ran. It read the test's location, which Playwright sets to this package, where `scenarioTest` calls `test`, so it checked no scenario. It now reads the title of the test's file suite.
 
 ## 0.0.3
