@@ -83,7 +83,7 @@ Node.js 20.19 or later is required.
 | `spec-contract`                     | `defineSpec`, `formatSpecCase`, `defineScenario`, `formatScenarioStep` and their types | nothing                   |
 | `spec-contract/vitest`              | `specIt`, `specIt.each`                                                                | vitest                    |
 | `spec-contract/reporter`            | `specCoverageReporter`                                                                 | Node.js, vitest           |
-| `spec-contract/playwright`          | `scenarioTest`                                                                         | @playwright/test          |
+| `spec-contract/playwright`          | `scenarioTest`, `ScenarioGivenOf`, `ScenarioStepOf`                                    | @playwright/test          |
 | `spec-contract/playwright-reporter` | The scenario coverage reporter (default export)                                        | Node.js, @playwright/test |
 | `spec-contract` command             | Fails when a case is uncovered or unknown                                              | Node.js                   |
 
@@ -342,6 +342,64 @@ scenarioTest(scenario)
 - The test is named with the description. Each phase runs as a `test.step` named `Given …`, `When …`, `Then …` or `And …`, so HTML reports and traces read like the scenario.
 - The test fails at its start when `given` or a step is missing.
 - Playwright takes a test's location from where `test` is called, which is inside this package. Reports show `dist/playwright.js` as the location, so filter by the description (`--grep`) or the file name rather than by `file:line`.
+
+### Phases in their own files
+
+When a scenario grows long, write `given` and each step in a file of their own, and keep `e2e.ts` a list of them.
+`ScenarioGivenOf` and `ScenarioStepOf` type a phase written apart from `scenarioTest`, so `as const satisfies` checks its sentences where it is written and types the parameters of every `run`.
+
+```
+src/e2e/read-post/
+├── scenario.ts
+├── e2e.ts
+├── given.ts
+└── steps/
+    ├── open-first-post.ts
+    └── go-back-to-list.ts
+```
+
+```ts
+// src/e2e/read-post/given.ts
+import type { ScenarioGivenOf } from "spec-contract/playwright";
+import type { scenario } from "./scenario";
+
+export const given = {
+  desc: "the post list is open",
+  run: async ({ page }) => {
+    await page.goto("/posts");
+    return postList(page);
+  },
+} as const satisfies ScenarioGivenOf<typeof scenario, PostList>;
+```
+
+```ts
+// src/e2e/read-post/steps/open-first-post.ts
+import type { ScenarioStepOf } from "spec-contract/playwright";
+import type { scenario } from "../scenario";
+
+export const openFirstPost = {
+  when: { desc: "open the first post", run: (list) => list.openFirst() },
+  yields: {
+    desc: "the post's title is shown",
+    run: (post) => post.expectTitle(),
+  },
+} as const satisfies ScenarioStepOf<
+  typeof scenario,
+  "open the first post",
+  PostList,
+  Post
+>;
+```
+
+```ts
+// src/e2e/read-post/e2e.ts
+scenarioTest(scenario).given(given).step(openFirstPost).step(goBackToList);
+```
+
+- `ScenarioGivenOf<typeof scenario, Given>`: `Given` is what `run` resolves to.
+- `ScenarioStepOf<typeof scenario, When, Previous, Result>`: the step whose `when` is `When`. `Previous` is what the previous phase resolved to, and `Result` is what `when` resolves to.
+  A step is chosen by its sentence rather than its position, so adding a step does not shift the others. Steps with the same `when` share the type.
+- The order of the steps, and the values that flow between them, are still checked where they are passed to `scenarioTest`.
 
 ### The scenario coverage reporter
 
