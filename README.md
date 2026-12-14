@@ -341,6 +341,7 @@ scenarioTest(scenario)
   Every `run` receives `{ context, page, request, testInfo }` last.
 - The test is named with the description. Each phase runs as a `test.step` named `Given …`, `When …`, `Then …` or `And …`, so HTML reports and traces read like the scenario.
 - The test fails at its start when `given` or a step is missing.
+- Playwright takes a test's location from where `test` is called, which is inside this package. Reports show `dist/playwright.js` as the location, so filter by the description (`--grep`) or the file name rather than by `file:line`.
 
 ### The scenario coverage reporter
 

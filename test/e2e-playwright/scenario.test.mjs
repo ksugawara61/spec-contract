@@ -81,6 +81,17 @@ test("runs every phase as a step named with its sentence", () => {
   ]);
 });
 
+test("checks only the scenarios next to the tests that ran in related mode", () => {
+  const result = run(playwright, [
+    "test",
+    "-c",
+    "playwright.related.config.mjs",
+  ]);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /Scenario files: 1/);
+  assert.match(result.stdout, /All declared scenarios are covered!/);
+});
+
 test("passes once every scenario has a passing test", () => {
   rmSync(join(project, "src", "write-post"), { force: true, recursive: true });
   const result = run(playwright, ["test"]);
