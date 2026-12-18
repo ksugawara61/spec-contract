@@ -2,12 +2,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { evaluateSpecReport, runCheck } from "./check.ts";
+import type { SpecCoverageReport } from "../../domain/report/types.ts";
+import { evaluateSpecReport } from "../../domain/report/violations.ts";
 import {
   reportPathOf,
-  type SpecCoverageReport,
   writeSpecReport,
-} from "./report.ts";
+} from "../../infra/report/report-file.ts";
+import { runCheck } from "./run-check.ts";
 
 const coveredReport: SpecCoverageReport = {
   mode: "full",

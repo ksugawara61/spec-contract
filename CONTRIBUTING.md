@@ -18,27 +18,31 @@ pnpm test:e2e    # builds dist/ and runs it through vitest and the spec-contract
 
 ### File contracts
 
-`.oxlintrc.json` gives every file in `src/` a role with [eslint-plugin-file-contract](https://github.com/ksugawara61/eslint-plugin-file-contract), and lists what each role may import, export and declare.
-`allowed-files` lists the files that may exist in `src/`.
-Only `spec-source.ts` and `test-source.ts` may import `oxc-parser`, so neither the main entry nor the vitest entries load the parser.
+`oxlint.config.ts` gives every file in `src/` a role with [eslint-plugin-file-contract](https://github.com/ksugawara61/eslint-plugin-file-contract), and lists what each role may import, export and declare.
+`src/` is split into layers, and a layer only imports the layers below it.
+`allowed-files` fixes each layer at `src/<layer>/<area>/<file>.ts`, so relative globs such as `../../domain/*/*.ts` are enough to state the direction.
 
-| File             | Role                                                                                                                                                                  |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`       | The main entry. It imports nothing, so a spec file can be bundled without vitest or Node.js modules.                                                                  |
-| `meta.ts`        | How `specIt` and the tests `sync` writes pass a test's spec id to the reporter, through the test's `meta`.                                                            |
-| `vitest-meta.ts` | Types `meta.specContractCaseId` on vitest's `TaskMeta`. A module augmentation is not a statement `file-contract` can allow, so this is the one file with no contract. |
-| `vitest.ts`      | `spec-contract/vitest`. Only `it` from vitest, and only `formatSpecCase` from the main entry.                                                                         |
-| `report.ts`      | The report's schema and its file I/O.                                                                                                                                 |
-| `reporter.ts`    | `spec-contract/reporter`. Types only from `vitest/node`, so the reporter does not load vitest itself.                                                                 |
-| `spec-source.ts` | Reads the cases a spec file declares, with `oxc-parser`, without running the file.                                                                                    |
-| `test-source.ts` | Finds the tests `sync` manages in a test file, with `oxc-parser`.                                                                                                     |
-| `sentence.ts`    | How `sync` words a case: the test title and the phase comments, per locale.                                                                                           |
-| `sync.ts`        | `spec-contract sync`: plans and applies the edits to a test file.                                                                                                     |
-| `check.ts`       | Decides the command's exit code. It returns the code instead of exiting, so it can be tested.                                                                         |
-| `cli.ts`         | The `spec-contract` command: it calls `runCheck` or `runSync` and `process.exit`, and nothing else.                                                                   |
-| `*.test.ts`      | Tests. No `let` at the top level: keep the state of a suite inside its `describe`.                                                                                    |
+| Layer               | Role                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Entries             | `index.ts`, `vitest.ts`, `reporter.ts`, `playwright.ts`, `playwright-reporter.ts` and `cli.ts`: the `exports` and `bin` of `package.json`. Each exports the public names and nothing else. |
+| `runner/vitest`     | `specIt` and the vitest reporter. Only `it` from vitest, and types only from `vitest/node`.                                                                                                |
+| `runner/playwright` | `scenarioTest` and the Playwright reporter. Only `test` from `@playwright/test`.                                                                                                           |
+| `usecase`           | The `check` and `sync` commands, and what the reporters do at the end of a run.                                                                                                            |
+| `infra`             | The file system, and `oxc-parser` in `infra/source` only, so neither the main entry nor the vitest entries load the parser.                                                                |
+| `domain`            | Types and pure logic: specs, scenarios, reports and the edits `sync` makes. It imports no module, so the main entry can be bundled without vitest or Node.js modules.                      |
 
-To add a file or change what a file may do, change `.oxlintrc.json` in the same PR, so the review covers the contract too.
+`vitest-meta.ts` types `meta.specContractCaseId` on vitest's `TaskMeta`. A module augmentation is not a statement `file-contract` can allow, so it is the one file with no contract.
+
+Every file also has size limits, with blank lines and comments not counted:
+
+| Limit                 | Source | Tests | Why                                                                                          |
+| --------------------- | ------ | ----- | -------------------------------------------------------------------------------------------- |
+| Lines per file        | 200    | 300   | One concern per file. Tests hold long fixture strings, so they get more.                     |
+| Lines per function    | 40     | -     | A function fits on one screen. A `describe` callback is a list of tests, so tests have none. |
+| Cognitive complexity  | 10     | -     | Nested branches are what make a function hard to read.                                       |
+| Cyclomatic complexity | 10     | 10    | McCabe's original limit: the number of paths a test has to go through.                       |
+
+To add a file or change what a file may do, change `oxlint.config.ts` in the same PR, so the review covers the contract too.
 
 ## Releasing
 

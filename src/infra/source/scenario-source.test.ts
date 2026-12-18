@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readDeclaredScenarios } from "./spec-source.ts";
+import { readDeclaredScenarios } from "./scenario-source.ts";
 
 describe("readDeclaredScenarios", () => {
   it("defineScenario の宣言を実行せずに読む", () => {

@@ -2,7 +2,7 @@
  * How `spec-contract sync` words a case: the test's title as one natural
  * sentence, and one comment per phase for the body.
  */
-import type { SpecCase } from "./index.ts";
+import type { SpecCase } from "../spec/spec.ts";
 
 export type SyncLocale = "en" | "ja";
 

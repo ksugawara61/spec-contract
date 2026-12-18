@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { runCheck } from "./check.ts";
-import { runSync } from "./sync.ts";
+import { runCheck } from "./usecase/check/run-check.ts";
+import { runSync } from "./usecase/sync/run-sync.ts";
 
 process.exit(
   process.argv[2] === "sync"
