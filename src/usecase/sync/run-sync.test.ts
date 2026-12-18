@@ -9,8 +9,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readDeclaredSpecs } from "./spec-source.ts";
-import { runSync, type SyncStyle, syncTestFile } from "./sync.ts";
+import type { SyncStyle } from "../../domain/sync/types.ts";
+import { readDeclaredSpecs } from "../../infra/source/spec-source.ts";
+import { runSync } from "./run-sync.ts";
+import { syncTestFile } from "./sync-test-file.ts";
 
 const specSource = `import { defineSpec } from "spec-contract";
 

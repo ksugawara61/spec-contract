@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TestCase, Vitest } from "vitest/node";
+import type { SpecCoverageReport } from "./domain/report/types.ts";
 import { defineSpec } from "./index.ts";
-import type { SpecCoverageReport } from "./report.ts";
 import {
   type SpecCoverageReporterOptions,
   specCoverageReporter,

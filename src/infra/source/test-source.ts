@@ -5,105 +5,24 @@
  * It also finds where new tests can go and the import from vitest.
  */
 import { parseSync } from "oxc-parser";
-import type { CallExpression, Expression, Program } from "oxc-parser";
-import { SPEC_META_KEY } from "./meta.ts";
-
-type Range = { start: number; end: number };
-
-export type ManagedTest = {
-  specId: string;
-  title: string;
-  /** The title's string literal */
-  titleRange: Range;
-  /** The whole statement, to remove the test */
-  statementRange: Range;
-  /** Inside the braces of the test function */
-  bodyRange: Range;
-  /** True while the body holds only comments, as generated */
-  isSkeleton: boolean;
-};
-
-export type DescribeBlock = {
-  name: string;
-  /** Where the describe callback's braces are */
-  openingBrace: number;
-  closingBrace: number;
-  /** The indent of the describe call itself */
-  indent: string;
-  specIds: string[];
-};
-
-export type VitestImport = {
-  names: string[];
-  /** The `{ … }` of the import, to rewrite it */
-  specifiersRange: Range | undefined;
-};
-
-export type TestSource = {
-  tests: ManagedTest[];
-  describes: DescribeBlock[];
-  vitestImport: VitestImport | undefined;
-};
-
-type AnyNode = { type: string; start: number; end: number };
-
-const isNode = (value: unknown): value is AnyNode =>
-  typeof value === "object" &&
-  value !== null &&
-  typeof (value as { type?: unknown }).type === "string";
-
-/** Calls every node with its parent, depth first */
-const walk = (
-  node: AnyNode,
-  visit: (node: AnyNode, parent: AnyNode | undefined) => void,
-  parent?: AnyNode,
-): void => {
-  visit(node, parent);
-  for (const value of Object.values(node)) {
-    const children = Array.isArray(value) ? value : [value];
-    for (const child of children) {
-      if (isNode(child)) walk(child, visit, node);
-    }
-  }
-};
-
-const calleeName = (call: CallExpression): string | undefined =>
-  call.callee.type === "Identifier" ? call.callee.name : undefined;
-
-const stringOf = (node: unknown): string | undefined => {
-  const literal = node as { type?: string; value?: unknown } | undefined;
-  return literal?.type === "Literal" && typeof literal.value === "string"
-    ? literal.value
-    : undefined;
-};
-
-const propertyOf = (node: unknown, name: string): Expression | undefined => {
-  const object = node as { type?: string; properties?: unknown[] } | undefined;
-  if (object?.type !== "ObjectExpression") return undefined;
-  for (const property of object.properties ?? []) {
-    const { key, type, value } = property as {
-      key?: { name?: string; value?: unknown };
-      type: string;
-      value?: Expression;
-    };
-    if (type === "Property" && (key?.name === name || key?.value === name)) {
-      return value;
-    }
-  }
-  return undefined;
-};
-
-const functionBodyOf = (node: unknown) => {
-  const fn = node as
-    | {
-        type?: string;
-        body?: { type: string; start: number; end: number; body?: unknown[] };
-      }
-    | undefined;
-  const isFunction =
-    fn?.type === "ArrowFunctionExpression" || fn?.type === "FunctionExpression";
-  return isFunction && fn.body?.type === "BlockStatement" ? fn.body : undefined;
-};
+import type { CallExpression, Program } from "oxc-parser";
+import type {
+  DescribeBlock,
+  ManagedTest,
+  Range,
+  TestSource,
+  VitestImport,
+} from "../../domain/source/types.ts";
+import { SPEC_META_KEY } from "../../domain/spec/meta.ts";
+import {
+  type AnyNode,
+  calleeName,
+  functionBodyOf,
+  indentAt,
+  propertyOf,
+  stringOf,
+  walk,
+} from "./test-ast.ts";
 
 const managedTestOf = (
   call: CallExpression,
@@ -134,11 +53,6 @@ const managedTestOf = (
     title,
     titleRange: { end: titleNode.end, start: titleNode.start },
   };
-};
-
-const indentAt = (source: string, offset: number): string => {
-  const lineStart = source.lastIndexOf("\n", offset - 1) + 1;
-  return /^[ \t]*/.exec(source.slice(lineStart, offset))?.[0] ?? "";
 };
 
 const describeOf = (
