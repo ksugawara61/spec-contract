@@ -21,6 +21,7 @@ pnpm test:e2e    # builds dist/ and runs it through vitest and the spec-contract
 `oxlint.config.ts` gives every file in `src/` a role with [eslint-plugin-file-contract](https://github.com/ksugawara61/eslint-plugin-file-contract), and lists what each role may import, export and declare.
 `src/` is split into layers, and a layer only imports the layers below it.
 `allowed-files` fixes each layer at `src/<layer>/<area>/<file>.ts`, so relative globs such as `../../domain/*/*.ts` are enough to state the direction.
+See [docs/architecture.md](docs/architecture.md) for each directory's responsibility and diagrams of the dependencies.
 
 | Layer               | Role                                                                                                                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
