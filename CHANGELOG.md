@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.6
+
 - `spec-contract/lint`: a plugin for oxlint (`jsPlugins`) and ESLint with five rules for `specIt` tests. `no-expect-in-given-when` reports `expect` in `given` and `when`, `no-waiting-in-when` reports `waitFor` and `findBy*` in `when`, `no-event-in-yields` reports `fireEvent` and `userEvent` in `yields`, `use-expression-when` asks for a `when` with one expression, and `no-raw-vitest-test` reports plain `it` / `test`. `settings["spec-contract"].locale: "ja"` reports in Japanese.
 
 ## 0.0.5
