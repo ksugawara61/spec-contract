@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `spec-contract/lint`: a plugin for oxlint (`jsPlugins`) and ESLint with five rules for `specIt` tests. `no-expect-in-given-when` reports `expect` in `given` and `when`, `no-waiting-in-when` reports `waitFor` and `findBy*` in `when`, `no-event-in-yields` reports `fireEvent` and `userEvent` in `yields`, `use-expression-when` asks for a `when` with one expression, and `no-raw-vitest-test` reports plain `it` / `test`. `settings["spec-contract"].locale: "ja"` reports in Japanese.
+
 ## 0.0.5
 
 - `spec-contract/playwright`: `ScenarioGivenOf<typeof scenario, Given>` and `ScenarioStepOf<typeof scenario, When, Previous, Result>` type a scenario's `given` and one of its steps written in their own files, with `as const satisfies`. The step is chosen by its `when` sentence, the sentences are checked where the phase is written, and every `run` gets its parameters typed. `when` may return `Result` or a promise of it.

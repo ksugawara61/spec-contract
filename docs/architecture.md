@@ -6,6 +6,7 @@ The rules here are enforced by [eslint-plugin-file-contract](https://github.com/
 ## Layers
 
 `src/` is split into five layers. A layer may import only the layers below it.
+The lint rules of `spec-contract/lint` sit beside them in `lint/`, which imports nothing but the types of `@oxlint/plugins`.
 
 ```mermaid
 flowchart TD
@@ -14,6 +15,7 @@ flowchart TD
   usecase["usecase<br/>commands and end-of-run work"]
   infra["infra<br/>file system and oxc-parser"]
   domain["domain<br/>types and pure logic"]
+  lint["lint<br/>oxlint / ESLint rules"]
 
   entry --> runner
   entry --> usecase
@@ -23,6 +25,7 @@ flowchart TD
   usecase --> infra
   usecase --> domain
   infra --> domain
+  entry --> lint
 ```
 
 | Layer   | Responsibility                                                                                                   | May import                                                                                              |
@@ -32,6 +35,7 @@ flowchart TD
 | usecase | The flows the CLI and the reporters run: `spec-contract`, `spec-contract sync`, and saving a coverage report.    | `node:path`, `infra`, `domain`                                                                          |
 | infra   | Talks to the outside: the file system, the JSON report file, and `oxc-parser` to read source files.              | `node:fs`, `node:path`, `domain`; `oxc-parser` in `infra/source` only                                   |
 | domain  | Types and pure logic: specs, scenarios, coverage reports, and the edits `sync` makes. No I/O, no outside module. | Other `domain` files only                                                                               |
+| lint    | The rules of `spec-contract/lint`, which read `specIt` calls in the AST that oxlint or ESLint gives them.        | Other `lint` files, `@oxlint/plugins` (types only)                                                      |
 
 Every layer is fixed at the depth `src/<layer>/<area>/<file>.ts` by `allowed-files`.
 Because the depth is fixed, a relative glob such as `../../domain/*/*.ts` is enough to say which layer a file may import.
@@ -51,6 +55,7 @@ src/
 ├── playwright.ts             spec-contract/playwright           scenarioTest
 ├── playwright-reporter.ts    spec-contract/playwright-reporter  default export: the Playwright reporter
 ├── cli.ts                    bin: spec-contract                 runs runCheck or runSync, then process.exit
+├── lint.ts                   spec-contract/lint                 default export: the oxlint / ESLint plugin
 ├── vitest-meta.ts            types meta.specContractCaseId on vitest's TaskMeta (the one file without a contract)
 ├── runner/
 │   ├── vitest/
@@ -82,6 +87,16 @@ src/
 │       ├── scenario-source.ts    readDeclaredScenarios: the defineScenario calls of a scenario file
 │       ├── test-ast.ts           walks a parsed test file
 │       └── test-source.ts        readTestSource: the tests sync manages, the describes and the vitest import
+├── lint/
+│   └── rules/
+│       ├── ast.ts                walks ESTree nodes: descendants, calls, object literal properties
+│       ├── phases.ts             phaseRuns: the run of given, when or yields in a specIt call
+│       ├── messages.ts           the messages in English and Japanese (settings["spec-contract"].locale)
+│       ├── no-expect-in-given-when.ts
+│       ├── no-waiting-in-when.ts
+│       ├── no-event-in-yields.ts
+│       ├── use-expression-when.ts
+│       └── no-raw-vitest-test.ts
 └── domain/
     ├── spec/
     │   ├── spec.ts               SpecCase, Spec, defineSpec, formatSpecCase
@@ -121,6 +136,7 @@ flowchart TB
     playwrightEntry["playwright.ts"]
     playwrightReporterEntry["playwright-reporter.ts"]
     cli["cli.ts"]
+    lintEntry["lint.ts"]
   end
 
   subgraph runner [runner]
@@ -140,6 +156,10 @@ flowchart TB
     source["infra/source"]
   end
 
+  subgraph lintLayer [lint]
+    rules["lint/rules"]
+  end
+
   subgraph domain [domain]
     spec["domain/spec"]
     report["domain/report"]
@@ -154,6 +174,7 @@ flowchart TB
   playwrightReporterEntry --> runnerPlaywright
   cli --> check
   cli --> sync
+  lintEntry --> rules
 
   runnerVitest --> coverage
   runnerVitest --> report

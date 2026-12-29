@@ -4,7 +4,7 @@ import { defineConfig } from "oxlint";
 /**
  * src のレイヤー構成。上の層から下の層にだけ依存してよい。
  *
- * - 入口: src/index.ts・vitest.ts・reporter.ts・playwright.ts・playwright-reporter.ts・cli.ts。
+ * - 入口: src/index.ts・vitest.ts・reporter.ts・playwright.ts・playwright-reporter.ts・lint.ts・cli.ts。
  *   package.json の exports / bin そのもの。下の層の関数を公開 API の名前で export するだけ
  * - runner: vitest・Playwright とつなぐ部分（specIt・scenarioTest・reporter）。
  *   runner/vitest は vitest だけ、runner/playwright は Playwright だけを使う
@@ -12,6 +12,7 @@ import { defineConfig } from "oxlint";
  * - infra: fs と oxc-parser とのやりとり。domain を使う。oxc-parser は infra/source だけ
  *   （vitest の入口から辿れる経路に parser を入れないため。usecase/coverage/declared-scenarios.ts は Playwright reporter 専用）
  * - domain: 型と純粋なロジック。外部の module を使わない（index.ts が bundler-safe でいられる）
+ * - lint: spec-contract/lint のルール。@oxlint/plugins の型だけを使い、ほかの層を import しない
  *
  * 各層は src/<層>/<領域>/<file> の深さに固定する（allowed-files）。
  * 深さが決まっているので、相対パスの glob だけで依存の向きを書ける。
@@ -112,6 +113,19 @@ const layerOverrides = [
       "file-contract/file-contract": contract({
         imports: [{ from: "node:path" }, ...sameLayer, ...domain, ...infra],
         role: "usecase",
+      }),
+    },
+  },
+  {
+    excludeFiles: tests,
+    files: ["src/lint/**"],
+    rules: {
+      "file-contract/file-contract": contract({
+        imports: [
+          { from: "@oxlint/plugins", typeOnly: true },
+          { from: "./*.ts" },
+        ],
+        role: "lint",
       }),
     },
   },
@@ -237,6 +251,21 @@ const entryOverrides = [
     },
   },
   {
+    files: ["src/lint.ts"],
+    rules: {
+      "file-contract/file-contract": contract({
+        defaultExport: true,
+        exports: [{ kind: "type", name: "SpecContractLintPlugin" }],
+        imports: [
+          { from: "node:module", names: ["createRequire"] },
+          { from: "@oxlint/plugins", typeOnly: true },
+          { from: "./lint/rules/*.ts" },
+        ],
+        role: "oxlint / ESLint プラグインの入口（lint.ts）",
+      }),
+    },
+  },
+  {
     files: ["src/cli.ts"],
     rules: {
       "file-contract/file-contract": contract({
@@ -279,6 +308,7 @@ const fileKindOverrides = [
         imports: [
           { from: "vitest" },
           { from: "vitest/node", typeOnly: true },
+          { from: "oxlint/plugins-dev", names: ["RuleTester"] },
           { from: "node:fs" },
           { from: "node:os", names: ["tmpdir"] },
           { from: "node:path" },
@@ -346,10 +376,12 @@ export default defineConfig({
               "playwright.ts",
               "playwright-reporter.ts",
               "cli.ts",
+              "lint.ts",
               "*.test.ts",
               "domain/*/*.ts",
               "infra/*/*.ts",
               "usecase/*/*.ts",
+              "lint/rules/*.ts",
               "runner/vitest/*.ts",
               "runner/playwright/*.ts",
             ],
