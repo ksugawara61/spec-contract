@@ -23,14 +23,15 @@ pnpm test:e2e    # builds dist/ and runs it through vitest and the spec-contract
 `allowed-files` fixes each layer at `src/<layer>/<area>/<file>.ts`, so relative globs such as `../../domain/*/*.ts` are enough to state the direction.
 See [docs/architecture.md](docs/architecture.md) for each directory's responsibility and diagrams of the dependencies.
 
-| Layer               | Role                                                                                                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Entries             | `index.ts`, `vitest.ts`, `reporter.ts`, `playwright.ts`, `playwright-reporter.ts` and `cli.ts`: the `exports` and `bin` of `package.json`. Each exports the public names and nothing else. |
-| `runner/vitest`     | `specIt` and the vitest reporter. Only `it` from vitest, and types only from `vitest/node`.                                                                                                |
-| `runner/playwright` | `scenarioTest` and the Playwright reporter. Only `test` from `@playwright/test`.                                                                                                           |
-| `usecase`           | The `check` and `sync` commands, and what the reporters do at the end of a run.                                                                                                            |
-| `infra`             | The file system, and `oxc-parser` in `infra/source` only, so neither the main entry nor the vitest entries load the parser.                                                                |
-| `domain`            | Types and pure logic: specs, scenarios, reports and the edits `sync` makes. It imports no module, so the main entry can be bundled without vitest or Node.js modules.                      |
+| Layer               | Role                                                                                                                                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entries             | `index.ts`, `vitest.ts`, `reporter.ts`, `playwright.ts`, `playwright-reporter.ts`, `lint.ts` and `cli.ts`: the `exports` and `bin` of `package.json`. Each exports the public names and nothing else. |
+| `runner/vitest`     | `specIt` and the vitest reporter. Only `it` from vitest, and types only from `vitest/node`.                                                                                                           |
+| `runner/playwright` | `scenarioTest` and the Playwright reporter. Only `test` from `@playwright/test`.                                                                                                                      |
+| `usecase`           | The `check` and `sync` commands, and what the reporters do at the end of a run.                                                                                                                       |
+| `infra`             | The file system, and `oxc-parser` in `infra/source` only, so neither the main entry nor the vitest entries load the parser.                                                                           |
+| `lint/rules`        | The rules of `spec-contract/lint`. Types only from `@oxlint/plugins`, and no other layer.                                                                                                             |
+| `domain`            | Types and pure logic: specs, scenarios, reports and the edits `sync` makes. It imports no module, so the main entry can be bundled without vitest or Node.js modules.                                 |
 
 `vitest-meta.ts` types `meta.specContractCaseId` on vitest's `TaskMeta`. A module augmentation is not a statement `file-contract` can allow, so it is the one file with no contract.
 

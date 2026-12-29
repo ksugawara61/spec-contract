@@ -75,6 +75,7 @@ npm install --save-dev spec-contract
 Node.js 20.19 or later is required.
 `spec-contract/vitest` and `spec-contract/reporter` need [Vitest](https://vitest.dev/) 3.2 or later.
 `spec-contract/playwright` and `spec-contract/playwright-reporter` need [Playwright](https://playwright.dev/) 1.50 or later.
+`spec-contract/lint` runs as an [oxlint JS plugin](https://oxc.rs/docs/guide/usage/linter/js-plugins.html) or an ESLint 9+ plugin.
 
 ## Entry points
 
@@ -85,6 +86,7 @@ Node.js 20.19 or later is required.
 | `spec-contract/reporter`            | `specCoverageReporter`                                                                 | Node.js, vitest           |
 | `spec-contract/playwright`          | `scenarioTest`, `ScenarioGivenOf`, `ScenarioStepOf`                                    | @playwright/test          |
 | `spec-contract/playwright-reporter` | The scenario coverage reporter (default export)                                        | Node.js, @playwright/test |
+| `spec-contract/lint`                | oxlint / ESLint rules for how `specIt` tests are written (default export)              | nothing                   |
 | `spec-contract` command             | Fails when a case is uncovered or unknown                                              | Node.js                   |
 
 The main entry imports nothing, so a `spec.ts` can be loaded by Storybook or any bundler without pulling in vitest.
@@ -273,6 +275,70 @@ import type {} from "spec-contract/vitest";
 ```
 
 A `vitest.config.ts` that imports `spec-contract/reporter` does the same when the tsconfig includes it.
+
+## Lint rules
+
+`spec-contract/lint` is a plugin for oxlint and ESLint that keeps each phase of `specIt` to its job: `given` sets up, `when` performs one action, and `yields` asserts.
+The rules look at `specIt(spec, key, { given, when, yields })` calls with an object literal as the third argument.
+
+| Rule                                    | Reports                                                                                                                                                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec-contract/no-expect-in-given-when` | `expect(...)` in the `run` of `given` or `when`, the first one of each phase. `expect.soft` is not reported.                                                              |
+| `spec-contract/no-waiting-in-when`      | `waitFor(...)` and `findBy*` queries in the `run` of `when`. Assertions that wait belong in `yields`.                                                                     |
+| `spec-contract/no-event-in-yields`      | `fireEvent`, `userEvent.*` and `user.*` calls in the `run` of `yields`.                                                                                                   |
+| `spec-contract/use-expression-when`     | A `when` whose `run` has a block body. Write one action as an expression, such as `run: async () => user.click(button)`.                                                  |
+| `spec-contract/no-raw-vitest-test`      | Every identifier named `it` or `test`, including imports, so that every test in a spec test file goes through `specIt`. Keep unit tests of pure functions in other files. |
+
+The waiting and interaction rules know the names used by [Testing Library](https://testing-library.com/).
+The examples below turn them on for spec test files, `test.ts` and `test.tsx` next to each spec.
+
+With oxlint:
+
+```jsonc
+// .oxlintrc.json
+{
+  "jsPlugins": ["spec-contract/lint"],
+  "overrides": [
+    {
+      "files": ["**/test.ts", "**/test.tsx"],
+      "rules": {
+        "spec-contract/no-event-in-yields": "error",
+        "spec-contract/no-expect-in-given-when": "error",
+        "spec-contract/no-raw-vitest-test": "error",
+        "spec-contract/no-waiting-in-when": "error",
+        "spec-contract/use-expression-when": "error",
+      },
+    },
+  ],
+}
+```
+
+With ESLint:
+
+```js
+// eslint.config.js
+import specContract from "spec-contract/lint";
+
+export default [
+  {
+    files: ["**/test.ts", "**/test.tsx"],
+    plugins: { "spec-contract": specContract },
+    rules: {
+      "spec-contract/no-event-in-yields": "error",
+      "spec-contract/no-expect-in-given-when": "error",
+      "spec-contract/no-raw-vitest-test": "error",
+      "spec-contract/no-waiting-in-when": "error",
+      "spec-contract/use-expression-when": "error",
+    },
+  },
+];
+```
+
+The messages are in English. Set `settings["spec-contract"].locale` to `"ja"` for Japanese:
+
+```jsonc
+{ "settings": { "spec-contract": { "locale": "ja" } } }
+```
 
 ## End-to-end scenarios
 
