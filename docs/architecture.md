@@ -11,7 +11,7 @@ The lint rules of `spec-contract/lint` sit beside them in `lint/`, which imports
 ```mermaid
 flowchart TD
   entry["Entries<br/>src/*.ts"]
-  runner["runner<br/>vitest / Playwright integration"]
+  runner["runner<br/>vitest / Storybook / Playwright integration"]
   usecase["usecase<br/>commands and end-of-run work"]
   infra["infra<br/>file system and oxc-parser"]
   domain["domain<br/>types and pure logic"]
@@ -28,14 +28,14 @@ flowchart TD
   entry --> lint
 ```
 
-| Layer   | Responsibility                                                                                                   | May import                                                                                              |
-| ------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Entries | The `exports` and `bin` of `package.json`. Each one gives the public names to what a lower layer implements.     | One runner (`index.ts`: `domain/spec` only, `cli.ts`: `usecase` only)                                   |
-| runner  | Ties specs and scenarios to a test runner: `specIt`, `scenarioTest`, and the two coverage reporters.             | `vitest` (`it` only), `vitest/node` (types only), `@playwright/test` (`test` only), `usecase`, `domain` |
-| usecase | The flows the CLI and the reporters run: `spec-contract`, `spec-contract sync`, and saving a coverage report.    | `node:path`, `infra`, `domain`                                                                          |
-| infra   | Talks to the outside: the file system, the JSON report file, and `oxc-parser` to read source files.              | `node:fs`, `node:path`, `domain`; `oxc-parser` in `infra/source` only                                   |
-| domain  | Types and pure logic: specs, scenarios, coverage reports, and the edits `sync` makes. No I/O, no outside module. | Other `domain` files only                                                                               |
-| lint    | The rules of `spec-contract/lint`, which read `specIt` calls in the AST that oxlint or ESLint gives them.        | Other `lint` files, `@oxlint/plugins` (types only)                                                      |
+| Layer   | Responsibility                                                                                                   | May import                                                                                                                                 |
+| ------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Entries | The `exports` and `bin` of `package.json`. Each one gives the public names to what a lower layer implements.     | One runner (`index.ts`: `domain/spec` only, `cli.ts`: `usecase` only)                                                                      |
+| runner  | Ties specs and scenarios to a test runner: `specIt`, `specPlay`, `scenarioTest`, and the two coverage reporters. | `vitest` (`it` only), `vitest/node` (types only), `@playwright/test` (`test` only), `usecase`, `domain`; `runner/storybook`: `domain` only |
+| usecase | The flows the CLI and the reporters run: `spec-contract`, `spec-contract sync`, and saving a coverage report.    | `node:path`, `infra`, `domain`                                                                                                             |
+| infra   | Talks to the outside: the file system, the JSON report file, and `oxc-parser` to read source files.              | `node:fs`, `node:path`, `domain`; `oxc-parser` in `infra/source` only                                                                      |
+| domain  | Types and pure logic: specs, scenarios, coverage reports, and the edits `sync` makes. No I/O, no outside module. | Other `domain` files only                                                                                                                  |
+| lint    | The rules of `spec-contract/lint`, which read `specIt` calls in the AST that oxlint or ESLint gives them.        | Other `lint` files, `@oxlint/plugins` (types only)                                                                                         |
 
 Every layer is fixed at the depth `src/<layer>/<area>/<file>.ts` by `allowed-files`.
 Because the depth is fixed, a relative glob such as `../../domain/*/*.ts` is enough to say which layer a file may import.
@@ -43,6 +43,7 @@ Because the depth is fixed, a relative glob such as `../../domain/*/*.ts` is eno
 Two properties follow from the layers and are worth keeping:
 
 - **The main entry is bundler-safe.** `index.ts` imports only `domain/spec`, and `domain` imports nothing outside itself, so a `spec.ts` can be loaded by Storybook, a browser bundle or any test runner without pulling in vitest or Node.js modules.
+- **The Storybook entry imports nothing from Storybook.** `runner/storybook` imports only `domain`, and the play context is a type parameter inferred from the story. A stories file can import it in any Storybook framework, and projects without Storybook never load it.
 - **The vitest entries never load the parser.** Only `infra/source` imports `oxc-parser`, and only the Playwright reporter and `sync` reach it. Reading scenario files is kept in its own file, `usecase/coverage/declared-scenarios.ts`, so the vitest reporter does not import it.
 
 ## Directory structure
@@ -52,6 +53,7 @@ src/
 ├── index.ts                  spec-contract                      defineSpec, defineScenario, formatSpecCase, formatScenarioStep
 ├── vitest.ts                 spec-contract/vitest               specIt, specItEach
 ├── reporter.ts               spec-contract/reporter             specCoverageReporter (vitest)
+├── storybook.ts              spec-contract/storybook            specPlay
 ├── playwright.ts             spec-contract/playwright           scenarioTest
 ├── playwright-reporter.ts    spec-contract/playwright-reporter  default export: the Playwright reporter
 ├── cli.ts                    bin: spec-contract                 runs runCheck or runSync, then process.exit
@@ -60,7 +62,9 @@ src/
 ├── runner/
 │   ├── vitest/
 │   │   ├── spec-it.ts            specIt / specIt.each and the types of their phases
-│   │   └── coverage-reporter.ts  collects which cases passed, then saves and prints the report
+│   │   └── coverage-reporter.ts  collects which cases passed (specIt tests and specPlay stories), then saves and prints the report
+│   ├── storybook/
+│   │   └── spec-play.ts          specPlay: a story's play function that runs the phases, then adds a spec-contract report
 │   └── playwright/
 │       ├── scenario-test.ts      scenarioTest: runs given and each step as a test.step
 │       ├── scenario-types.ts     the phase and builder types, ScenarioGivenOf / ScenarioStepOf
@@ -90,7 +94,7 @@ src/
 ├── lint/
 │   └── rules/
 │       ├── ast.ts                walks ESTree nodes: descendants, calls, object literal properties
-│       ├── phases.ts             phaseRuns: the run of given, when or yields in a specIt call
+│       ├── phases.ts             phaseRuns: the run of given, when or yields in a specIt or specPlay call
 │       ├── messages.ts           the messages in English and Japanese (settings["spec-contract"].locale)
 │       ├── no-expect-in-given-when.ts
 │       ├── no-waiting-in-when.ts
@@ -101,7 +105,8 @@ src/
     ├── spec/
     │   ├── spec.ts               SpecCase, Spec, defineSpec, formatSpecCase
     │   ├── scenario.ts           ScenarioStep, Scenario, defineScenario, formatScenarioStep
-    │   └── meta.ts               how a test carries its spec id (meta key, annotation type)
+    │   ├── phases.ts             the given / when / yields phase types specIt and specPlay share, runPhases
+    │   └── meta.ts               how a test carries its spec id (meta key, Storybook report, annotation type)
     ├── report/
     │   ├── types.ts              SpecCoverageReport
     │   ├── build-report.ts       matches declared ids against covered ids
@@ -133,6 +138,7 @@ flowchart TB
     index["index.ts"]
     vitestEntry["vitest.ts"]
     reporterEntry["reporter.ts"]
+    storybookEntry["storybook.ts"]
     playwrightEntry["playwright.ts"]
     playwrightReporterEntry["playwright-reporter.ts"]
     cli["cli.ts"]
@@ -141,6 +147,7 @@ flowchart TB
 
   subgraph runner [runner]
     runnerVitest["runner/vitest"]
+    runnerStorybook["runner/storybook"]
     runnerPlaywright["runner/playwright"]
   end
 
@@ -170,6 +177,7 @@ flowchart TB
   index --> spec
   vitestEntry --> runnerVitest
   reporterEntry --> runnerVitest
+  storybookEntry --> runnerStorybook
   playwrightEntry --> runnerPlaywright
   playwrightReporterEntry --> runnerPlaywright
   cli --> check
@@ -179,6 +187,7 @@ flowchart TB
   runnerVitest --> coverage
   runnerVitest --> report
   runnerVitest --> spec
+  runnerStorybook --> spec
   runnerPlaywright --> coverage
   runnerPlaywright --> report
   runnerPlaywright --> spec
@@ -231,6 +240,28 @@ sequenceDiagram
   Reporter->>Coverage: saveSpecReport (coverage/spec-coverage.json)
   Check->>Check: reads the report of each project
   Check->>Domain: evaluateSpecReport
+  Check-->>Check: exit 1 on an uncovered case or an unknown id
+```
+
+### Storybook: `specPlay` through `@storybook/addon-vitest`
+
+A play function cannot reach vitest's test, so it cannot set `meta.specContractCaseId` as `specIt` does.
+It adds a Storybook report instead, and `@storybook/addon-vitest` copies the story's reports to the test's `meta.reports` once the story has run.
+From there on, the stories go through the same reporter and command as `specIt` tests.
+
+```mermaid
+sequenceDiagram
+  participant Story as stories.tsx (specPlay)
+  participant Addon as @storybook/addon-vitest
+  participant Reporter as runner/vitest/coverage-reporter
+  participant Check as usecase/check (spec-contract)
+
+  Addon->>Story: renders the story, then runs play
+  Story->>Story: given, when, every yields (runPhases)
+  Story->>Addon: reporting.addReport({ type: "spec-contract", result: { caseId } })
+  Addon-->>Reporter: onTestCaseResult (meta.reports, meta.storyId, passed)
+  Reporter->>Reporter: reads the spec id from meta.reports;<br/>in related mode, counts the stories file's directory
+  Reporter->>Reporter: builds and saves the report as for specIt
   Check-->>Check: exit 1 on an uncovered case or an unknown id
 ```
 

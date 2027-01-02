@@ -12,7 +12,7 @@ const isWaiting = (node: Node) =>
     !node.callee.computed &&
     isIdentifier(node.callee.property, /^findBy/));
 
-/** No waiting (waitFor / findBy* queries) in the when of specIt. Reports the first one of each run. */
+/** No waiting (waitFor / findBy* queries) in the when of specIt and specPlay. Reports the first one of each run. */
 export const noWaitingInWhen: CreateRule = {
   create: (context) => ({
     CallExpression: (node) => {
@@ -29,7 +29,8 @@ export const noWaitingInWhen: CreateRule = {
   }),
   meta: {
     docs: {
-      description: "Disallow waitFor and findBy* queries in the when of specIt",
+      description:
+        "Disallow waitFor and findBy* queries in the when of specIt and specPlay",
     },
     schema: [],
     type: "problem",

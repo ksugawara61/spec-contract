@@ -16,7 +16,7 @@ import {
   reportLinesOf,
 } from "../../domain/report/report-lines.ts";
 import type { SpecCoverageMode } from "../../domain/report/types.ts";
-import { specCaseIdOf } from "../../domain/spec/meta.ts";
+import { isStoryMeta, specCaseIdOf } from "../../domain/spec/meta.ts";
 import {
   formatSpecCase,
   type Spec,
@@ -28,7 +28,8 @@ import { saveSpecReport } from "../../usecase/coverage/report-files.ts";
 export type SpecCoverageReporterOptions = {
   /**
    * `"full"` checks every spec file under `specDir`.
-   * `"related"` checks only the spec files next to the test files that ran.
+   * `"related"` checks only the spec files next to the test files that ran,
+   * and next to the stories files with a story that covers a case (`specPlay`).
    * Defaults to `"full"`.
    */
   mode?: SpecCoverageMode;
@@ -150,10 +151,12 @@ export const specCoverageReporter = (
 
     onTestCaseResult(testCase: TestCase) {
       const { moduleId } = testCase.module;
-      if (testFileNames.has(basename(moduleId))) {
+      const meta = testCase.meta();
+      const specId = specCaseIdOf(meta);
+      const isCaseStory = specId !== undefined && isStoryMeta(meta);
+      if (isCaseStory || testFileNames.has(basename(moduleId))) {
         state.executedTestDirs.add(dirname(moduleId));
       }
-      const specId = specCaseIdOf(testCase.meta());
       if (specId === undefined) return;
       recordCoverage(
         state.covered,

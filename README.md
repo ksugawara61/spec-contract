@@ -74,6 +74,7 @@ npm install --save-dev spec-contract
 
 Node.js 20.19 or later is required.
 `spec-contract/vitest` and `spec-contract/reporter` need [Vitest](https://vitest.dev/) 3.2 or later.
+`spec-contract/storybook` works with [Storybook](https://storybook.js.org/) 9 or later and [`@storybook/addon-vitest`](https://storybook.js.org/docs/writing-tests/integrations/vitest-addon), and is tested with Storybook 11.1.
 `spec-contract/playwright` and `spec-contract/playwright-reporter` need [Playwright](https://playwright.dev/) 1.50 or later.
 `spec-contract/lint` runs as an [oxlint JS plugin](https://oxc.rs/docs/guide/usage/linter/js-plugins.html) or an ESLint 9+ plugin.
 
@@ -84,9 +85,10 @@ Node.js 20.19 or later is required.
 | `spec-contract`                     | `defineSpec`, `formatSpecCase`, `defineScenario`, `formatScenarioStep` and their types | nothing                   |
 | `spec-contract/vitest`              | `specIt`, `specIt.each`                                                                | vitest                    |
 | `spec-contract/reporter`            | `specCoverageReporter`                                                                 | Node.js, vitest           |
+| `spec-contract/storybook`           | `specPlay`                                                                             | nothing                   |
 | `spec-contract/playwright`          | `scenarioTest`, `ScenarioGivenOf`, `ScenarioStepOf`                                    | @playwright/test          |
 | `spec-contract/playwright-reporter` | The scenario coverage reporter (default export)                                        | Node.js, @playwright/test |
-| `spec-contract/lint`                | oxlint / ESLint rules for how `specIt` tests are written (default export)              | nothing                   |
+| `spec-contract/lint`                | oxlint / ESLint rules for how `specIt` tests and `specPlay` stories are written        | nothing                   |
 | `spec-contract` command             | Fails when a case is uncovered or unknown                                              | Node.js                   |
 
 The main entry imports nothing, so a `spec.ts` can be loaded by Storybook or any bundler without pulling in vitest.
@@ -155,6 +157,63 @@ specIt.each(spec, "validation.title")(
 `specIt` stores the case's id in the test's `meta`, which the reporter reads.
 It does not use `annotate()`, so reporters such as GitHub Actions do not print a notice for every test.
 
+## `specPlay`
+
+`specPlay(spec, key, phases)` returns the play function of a Storybook story that implements one case.
+The phases are written as in `specIt`, and follow the same rules: `desc` must equal the spec's sentence, `given` is required exactly when the case declares it, and an array of `yields` follows the spec's array.
+
+```tsx
+// stories.tsx
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { specPlay } from "spec-contract/storybook";
+import { expect, fn } from "storybook/test";
+import { TodoForm } from "./form.tsx";
+import { spec } from "./spec.ts";
+
+const meta = {
+  args: { onSubmit: fn() },
+  component: TodoForm,
+} satisfies Meta<typeof TodoForm>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const SubmitOk: Story = {
+  play: specPlay(spec, "submit.ok", {
+    given: {
+      desc: "a title is entered",
+      run: async ({ canvas, userEvent }) => {
+        await userEvent.type(canvas.getByLabelText("Title"), "milk");
+        return { title: "milk" };
+      },
+    },
+    when: {
+      desc: "submit the form",
+      run: (_, { canvas, userEvent }) =>
+        userEvent.click(canvas.getByRole("button", { name: "Add" })),
+    },
+    yields: {
+      desc: "the todo is created and the screen goes back",
+      run: async (_, { title }, { args }) => {
+        await expect(args.onSubmit).toHaveBeenCalledWith(title);
+      },
+    },
+  }),
+};
+```
+
+- Every `run` receives the story's play context last. Its type comes from the story's `play` property, so `canvas`, `userEvent` and `args` are typed as the story types them. Give the story a type, such as `Story` above or `satisfies Story`, for that.
+- The story renders before `play` runs, as any story does, so `given` starts from the rendered story. Set up what must exist before the render with `args`, `loaders` or `beforeEach`.
+- `specPlay` has no `.each`: one story is one case. Write one story per case.
+
+When the stories run through `@storybook/addon-vitest`, `specCoverageReporter` counts them with the `specIt` tests.
+Once every phase has passed, the play function adds a report of type `"spec-contract"` with `context.reporting.addReport`, and the addon copies the story's reports to the test's `meta.reports`, where the reporter reads the case's id.
+A story whose play fails adds no report, so its case stays uncovered.
+The reporter only needs to be in the vitest config that runs the Storybook project; with `test.projects`, one reporter counts the stories and the `specIt` tests together.
+
+`spec-contract/storybook` imports nothing from Storybook, so projects without Storybook are not affected, and `storybook` is an optional peer dependency.
+
 ## `specCoverageReporter`
 
 Add the reporter to the vitest config:
@@ -171,13 +230,13 @@ export default defineConfig({
 });
 ```
 
-| Option          | Description                                                                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mode`          | `"full"` (default) checks every spec file under `specDir`. `"related"` checks only the spec files next to the test files that ran, for partial runs. |
-| `specDir`       | Where to look for spec files. Defaults to `src`, under vitest's root.                                                                                |
-| `outputFile`    | Where to write the report. Defaults to `coverage/spec-coverage.json`, under vitest's root.                                                           |
-| `specFileName`  | The file name of a spec. Defaults to `"spec.ts"`.                                                                                                    |
-| `testFileNames` | The file names of the tests next to a spec, used by `"related"`. Defaults to `["test.ts", "test.tsx"]`.                                              |
+| Option          | Description                                                                                                                                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mode`          | `"full"` (default) checks every spec file under `specDir`. `"related"` checks only the spec files next to the test files that ran, for partial runs. A stories file counts as a test file once one of its stories covers a case with `specPlay`. |
+| `specDir`       | Where to look for spec files. Defaults to `src`, under vitest's root.                                                                                                                                                                            |
+| `outputFile`    | Where to write the report. Defaults to `coverage/spec-coverage.json`, under vitest's root.                                                                                                                                                       |
+| `specFileName`  | The file name of a spec. Defaults to `"spec.ts"`.                                                                                                                                                                                                |
+| `testFileNames` | The file names of the tests next to a spec, used by `"related"`. Defaults to `["test.ts", "test.tsx"]`.                                                                                                                                          |
 
 The reporter loads every spec file, and sorts the declared cases into:
 
@@ -278,8 +337,9 @@ A `vitest.config.ts` that imports `spec-contract/reporter` does the same when th
 
 ## Lint rules
 
-`spec-contract/lint` is a plugin for oxlint and ESLint that keeps each phase of `specIt` to its job: `given` sets up, `when` performs one action, and `yields` asserts.
-The rules look at `specIt(spec, key, { given, when, yields })` calls with an object literal as the third argument.
+`spec-contract/lint` is a plugin for oxlint and ESLint that keeps each phase of `specIt` and `specPlay` to its job: `given` sets up, `when` performs one action, and `yields` asserts.
+The rules look at `specIt(spec, key, { given, when, yields })` and `specPlay(spec, key, { given, when, yields })` calls with an object literal as the third argument.
+`no-raw-vitest-test` is for spec test files only: do not turn it on for stories files.
 
 | Rule                                    | Reports                                                                                                                                                                   |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -289,8 +349,9 @@ The rules look at `specIt(spec, key, { given, when, yields })` calls with an obj
 | `spec-contract/use-expression-when`     | A `when` whose `run` has a block body. Write one action as an expression, such as `run: async () => user.click(button)`.                                                  |
 | `spec-contract/no-raw-vitest-test`      | Every identifier named `it` or `test`, including imports, so that every test in a spec test file goes through `specIt`. Keep unit tests of pure functions in other files. |
 
-The waiting and interaction rules know the names used by [Testing Library](https://testing-library.com/).
+The waiting and interaction rules know the names used by [Testing Library](https://testing-library.com/), which Storybook's `canvas` and `userEvent` share.
 The examples below turn them on for spec test files, `test.ts` and `test.tsx` next to each spec.
+For stories, add an override for `**/stories.tsx` with every rule but `no-raw-vitest-test`.
 
 With oxlint:
 

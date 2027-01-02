@@ -1,7 +1,7 @@
 {
   "name": "spec-contract",
   "version": "0.0.6",
-  "description": "Declare test cases as a typed spec in Given / When / Then, tie each vitest or Playwright test to a case, and fail CI when a case has no passing test.",
+  "description": "Declare test cases as a typed spec in Given / When / Then, tie each vitest test, Storybook play function or Playwright test to a case, and fail CI when a case has no passing test.",
   "keywords": [
     "bdd",
     "e2e",
@@ -12,6 +12,7 @@
     "playwright-reporter",
     "spec",
     "specification",
+    "storybook",
     "test-coverage",
     "vitest",
     "vitest-reporter"
@@ -55,6 +56,10 @@
       "types": "./dist/lint.d.ts",
       "default": "./dist/lint.js"
     },
+    "./storybook": {
+      "types": "./dist/storybook.d.ts",
+      "default": "./dist/storybook.js"
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.js",
@@ -71,21 +76,32 @@
     "test": "vitest run",
     "test:e2e": "pnpm build && node --test test/e2e/*.test.mjs",
     "typecheck": "tsc --noEmit",
-    "test:e2e:playwright": "pnpm build && node --test test/e2e-playwright/*.test.mjs"
+    "test:e2e:playwright": "pnpm build && node --test test/e2e-playwright/*.test.mjs",
+    "test:e2e:storybook": "pnpm build && node --test test/e2e-storybook/*.test.mjs"
   },
   "devDependencies": {
     "@oxlint/plugins": "^1.100.0",
     "@playwright/test": "^1.66.0",
+    "@storybook/addon-vitest": "^11.1.2",
+    "@storybook/react-vite": "^11.1.2",
     "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
+    "@vitest/browser-playwright": "^5.1.2",
     "eslint-plugin-file-contract": "^0.0.16",
+    "jsdom": "^31.3.0",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.98.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "storybook": "^11.1.2",
     "typescript": "^6.0.3",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@oxlint/plugins": ">=1.0.0",
     "@playwright/test": ">=1.50.0",
+    "storybook": ">=9.0.0",
     "vitest": ">=3.2.0"
   },
   "peerDependenciesMeta": {
@@ -93,6 +109,9 @@
       "optional": true
     },
     "@playwright/test": {
+      "optional": true
+    },
+    "storybook": {
       "optional": true
     },
     "vitest": {
