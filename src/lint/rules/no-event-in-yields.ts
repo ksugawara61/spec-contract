@@ -9,7 +9,7 @@ const isEvent = (node: Node) =>
   isMemberCallTo(node, /^(fireEvent|userEvent|user)$/, /.*/);
 
 /**
- * No interactions (fireEvent / userEvent) in the yields of specIt.
+ * No interactions (fireEvent / userEvent) in the yields of specIt and specPlay.
  * Reports the first one of each call, even when yields is an array.
  */
 export const noEventInYields: CreateRule = {
@@ -28,7 +28,8 @@ export const noEventInYields: CreateRule = {
   }),
   meta: {
     docs: {
-      description: "Disallow fireEvent and userEvent in the yields of specIt",
+      description:
+        "Disallow fireEvent and userEvent in the yields of specIt and specPlay",
     },
     schema: [],
     type: "problem",

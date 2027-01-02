@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `spec-contract/storybook`: `specPlay(spec, key, { given, when, yields })` returns the play function of a Storybook story that implements one case, with the same phases and type rules as `specIt`. Every `run` receives the story's play context, typed from the story's `play` property. Once the phases pass, it adds a `"spec-contract"` report, which `@storybook/addon-vitest` copies to the test's `meta.reports`. It imports nothing from Storybook, and `storybook` is an optional peer dependency.
+- `specCoverageReporter`: a story covers the case in its `"spec-contract"` report, so stories and `specIt` tests are counted together. In `mode: "related"`, a stories file with a story that covers a case makes the spec file next to it checked.
+- `spec-contract/lint`: `no-expect-in-given-when`, `no-waiting-in-when`, `no-event-in-yields` and `use-expression-when` also check the phases of `specPlay`.
+
 ## 0.0.6
 
 - `spec-contract/lint`: a plugin for oxlint (`jsPlugins`) and ESLint with five rules for `specIt` tests. `no-expect-in-given-when` reports `expect` in `given` and `when`, `no-waiting-in-when` reports `waitFor` and `findBy*` in `when`, `no-event-in-yields` reports `fireEvent` and `userEvent` in `yields`, `use-expression-when` asks for a `when` with one expression, and `no-raw-vitest-test` reports plain `it` / `test`. `settings["spec-contract"].locale: "ja"` reports in Japanese.

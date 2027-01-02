@@ -8,98 +8,40 @@
 import { it, type TestContext } from "vitest";
 import { setSpecCaseId } from "../../domain/spec/meta.ts";
 import {
+  type GivenPhaseRequirement,
+  runPhases,
+  type SpecPhase,
+  type SpecPhaseBodies,
+  type SpecPhases,
+  type YieldsPhase,
+} from "../../domain/spec/phases.ts";
+import {
   formatSpecCase,
   type Spec,
   type SpecCase,
   type SpecCases,
 } from "../../domain/spec/spec.ts";
 
-/**
- * One phase: `desc` is the sentence from the spec and `run` implements it.
- *
- * `desc` is typed as the spec's literal, so the two cannot drift apart.
- * It is named `desc` so that, with keys sorted alphabetically, the sentence
- * comes right above its implementation.
- */
-export type SpecItPhase<Desc extends string, Run> = {
-  /** The same sentence as in the spec */
-  desc: Desc;
-  /** The implementation of the phase */
-  run: Run;
-};
+/** One phase: `desc` is the sentence from the spec and `run` implements it. */
+export type SpecItPhase<Desc extends string, Run> = SpecPhase<Desc, Run>;
 
 /**
- * Makes the `given` phase required when the case declares `given`, and
- * forbids it otherwise.
- *
- * Type arguments cannot be inferred from inside a conditional type, so the
- * return type of `given` is inferred from the optional property in
- * `SpecItPhaseBodies`; this type only adds whether it is required.
- */
-type GivenPhaseRequirement<Case extends SpecCase> = Case extends {
-  given: string;
-}
-  ? { given: SpecItPhase<Case["given"], unknown> }
-  : { given?: never };
-
-type YieldsRunFn<When, Given> = (
-  when: Awaited<When>,
-  given: Awaited<Given>,
-  ctx: TestContext,
-) => void | Promise<void>;
-
-/**
- * One phase for a single sentence, or `never` when `Yields` is `never`.
- * Indexing a mapped type gives `never` without a conditional type.
- */
-type SinglePhase<Yields extends string, RunFn> = {
-  [Desc in Yields]: SpecItPhase<Desc, RunFn>;
-}[Yields];
-
-type MapYieldsToPhases<Yields extends readonly string[], RunFn> = {
-  [I in keyof Yields]: SpecItPhase<Yields[I] & string, RunFn>;
-};
-
-/**
- * An array of phases when the case's `yields` is an array, otherwise one phase.
- *
- * It is a union of both shapes rather than a conditional type: under a
- * conditional type, the `run` functions in an array lose their contextual
- * type while `When` is still being inferred, so a destructured parameter such
- * as `run: ({ created }) => …` fails to typecheck. The shape that does not
- * apply is `never`.
- */
-type YieldsPhase<Case extends SpecCase, When, Given> =
-  | SinglePhase<Extract<Case["yields"], string>, YieldsRunFn<When, Given>>
-  | MapYieldsToPhases<
-      Extract<Case["yields"], readonly string[]>,
-      YieldsRunFn<When, Given>
-    >;
-
-/**
- * The phases of one case, without the `given` requirement.
- *
+ * The phases of one case. `given` is required when the case declares it.
  * Every `run` receives vitest's test context last.
- * `yields` sees only the result of `when` and the return value of `given`.
  */
-type SpecItPhaseBodies<Case extends SpecCase, Given, When> = {
-  /** The precondition. Allowed, and then required, only when the case declares `given` */
-  given?: SpecItPhase<Case["given"] & string, (ctx: TestContext) => Given>;
-  /** The action. Put the render here when rendering is the action */
-  when: SpecItPhase<
-    Case["when"],
-    (given: Awaited<Given>, ctx: TestContext) => When
-  >;
-  /** The observable outcome (Gherkin's Then) */
-  yields: YieldsPhase<Case, When, Given>;
-};
-
-/** The phases of one case. `given` is required when the case declares it */
-export type SpecItPhases<
-  Case extends SpecCase,
+export type SpecItPhases<Case extends SpecCase, Given, When> = SpecPhases<
+  Case,
   Given,
   When,
-> = SpecItPhaseBodies<Case, Given, When> & GivenPhaseRequirement<Case>;
+  TestContext
+>;
+
+type SpecItPhaseBodies<Case extends SpecCase, Given, When> = SpecPhaseBodies<
+  Case,
+  Given,
+  When,
+  TestContext
+>;
 
 /**
  * Registers a case of a spec as one test.
@@ -121,21 +63,11 @@ const specItCase = <
 ): void => {
   // The intersection with an unresolved conditional type collapses the
   // properties to never, so read them through the body type.
-  const { given, when, yields } = phases as SpecItPhaseBodies<
-    Cases[Key],
-    Given,
-    When
-  >;
+  const bodies = phases as SpecItPhaseBodies<Cases[Key], Given, When>;
 
   it(formatSpecCase(spec.cases[key]), async (ctx) => {
     setSpecCaseId(ctx.task.meta, spec.caseId(key));
-    // Without given, Given resolves to undefined, as the caller's type says.
-    const givenResult = (await given?.run(ctx)) as Awaited<Given>;
-    const whenResult = await when.run(givenResult, ctx);
-    const yieldsList = Array.isArray(yields) ? yields : [yields];
-    for (const y of yieldsList) {
-      await y.run(whenResult, givenResult, ctx);
-    }
+    await runPhases(bodies, ctx);
   });
 };
 
@@ -152,21 +84,6 @@ type YieldsEachRunFn<Row extends SpecItEachRow, When, Given> = (
   ctx: TestContext,
 ) => void | Promise<void>;
 
-type YieldsEachPhase<
-  Case extends SpecCase,
-  Row extends SpecItEachRow,
-  When,
-  Given,
-> =
-  | SpecItPhase<
-      Extract<Case["yields"], string>,
-      YieldsEachRunFn<Row, When, Given>
-    >
-  | MapYieldsToPhases<
-      Extract<Case["yields"], readonly string[]>,
-      YieldsEachRunFn<Row, When, Given>
-    >;
-
 /** Same as `SpecItPhaseBodies`, but every `run` receives the row first */
 type SpecItEachPhaseBodies<
   Case extends SpecCase,
@@ -182,7 +99,7 @@ type SpecItEachPhaseBodies<
     Case["when"],
     (row: Row, given: Awaited<Given>, ctx: TestContext) => When
   >;
-  yields: YieldsEachPhase<Case, Row, When, Given>;
+  yields: YieldsPhase<Case, YieldsEachRunFn<Row, When, Given>>;
 };
 
 export type SpecItEachPhases<

@@ -39,6 +39,16 @@ const createTestCase = (
     result: () => ({ state }),
   }) as unknown as TestCase;
 
+/** The report `specPlay` adds, as `@storybook/addon-vitest` copies it to `meta.reports` */
+const specPlayReport = (caseId: string) => ({
+  result: { caseId },
+  status: "passed",
+  type: "spec-contract",
+  version: 1,
+});
+
+const storyId = "todo-add--render-form";
+
 const writeSpecFile = (dir: string, name = "spec.ts"): string => {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, name);
@@ -149,6 +159,47 @@ describe("specCoverageReporter", () => {
     ]);
 
     expect(report.specFiles).toEqual(collectsSpec ? [specFile] : []);
+  });
+
+  it.each([
+    {
+      collectsSpec: true,
+      meta: { reports: [specPlayReport("todo-add.render.form")], storyId },
+      name: "related mode collects the spec file next to a story that covers a case",
+    },
+    {
+      collectsSpec: false,
+      meta: { reports: [], storyId },
+      name: "related mode ignores a spec file next to stories that cover no case",
+    },
+  ])("$name", async ({ collectsSpec, meta }) => {
+    const featureDir = join(rootDir, "src", "todo-add");
+    const specFile = writeSpecFile(featureDir);
+
+    const report = await run({ mode: "related" }, [
+      createTestCase(join(featureDir, "stories.tsx"), meta),
+    ]);
+
+    expect(report.specFiles).toEqual(collectsSpec ? [specFile] : []);
+  });
+
+  it("counts a story as covering the case in its spec-contract report", async () => {
+    writeSpecFile(join(rootDir, "src", "todo-add"));
+    const stories = join(rootDir, "src", "todo-add", "stories.tsx");
+
+    const report = await run({}, [
+      createTestCase(stories, {
+        reports: [
+          { result: {}, status: "passed", type: "a11y" },
+          specPlayReport("todo-add.render.form"),
+        ],
+        storyId,
+      }),
+      createTestCase(stories, { reports: [{ type: "spec-contract" }] }),
+    ]);
+
+    expect(report.satisfied).toEqual(["todo-add.render.form"]);
+    expect(report.unknown).toEqual([]);
   });
 
   it("related mode ignores spec files below the directory of a test that ran", async () => {

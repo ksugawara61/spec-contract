@@ -5,7 +5,7 @@ import { phaseRuns } from "./phases.ts";
 
 const MESSAGE_IDS = { given: "expectInGiven", when: "expectInWhen" } as const;
 
-/** No `expect(...)` in the given and when of specIt. Reports the first one of each phase. */
+/** No `expect(...)` in the given and when of specIt and specPlay. Reports the first one of each phase. */
 export const noExpectInGivenWhen: CreateRule = {
   create: (context) => ({
     CallExpression: (node) => {
@@ -25,7 +25,10 @@ export const noExpectInGivenWhen: CreateRule = {
     },
   }),
   meta: {
-    docs: { description: "Disallow expect in the given and when of specIt" },
+    docs: {
+      description:
+        "Disallow expect in the given and when of specIt and specPlay",
+    },
     schema: [],
     type: "problem",
   },

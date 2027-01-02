@@ -31,6 +31,8 @@ jobs:
       - run: pnpm test:e2e
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e:playwright
+      # Storybook stories through @storybook/addon-vitest, in jsdom and in Chromium
+      - run: pnpm test:e2e:storybook
       - name: Verify package contents
         run: |
           pnpm pack --pack-destination "$RUNNER_TEMP"

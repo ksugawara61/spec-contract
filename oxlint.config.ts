@@ -4,10 +4,11 @@ import { defineConfig } from "oxlint";
 /**
  * src のレイヤー構成。上の層から下の層にだけ依存してよい。
  *
- * - 入口: src/index.ts・vitest.ts・reporter.ts・playwright.ts・playwright-reporter.ts・lint.ts・cli.ts。
+ * - 入口: src/index.ts・vitest.ts・reporter.ts・storybook.ts・playwright.ts・playwright-reporter.ts・lint.ts・cli.ts。
  *   package.json の exports / bin そのもの。下の層の関数を公開 API の名前で export するだけ
- * - runner: vitest・Playwright とつなぐ部分（specIt・scenarioTest・reporter）。
- *   runner/vitest は vitest だけ、runner/playwright は Playwright だけを使う
+ * - runner: vitest・Storybook・Playwright とつなぐ部分（specIt・specPlay・scenarioTest・reporter）。
+ *   runner/vitest は vitest だけ、runner/playwright は Playwright だけを使う。
+ *   runner/storybook は何も import しない（play の context は型引数で受け取る）
  * - usecase: CLI と reporter が使う処理の流れ（check・sync・coverage）。infra と domain を使う
  * - infra: fs と oxc-parser とのやりとり。domain を使う。oxc-parser は infra/source だけ
  *   （vitest の入口から辿れる経路に parser を入れないため。usecase/coverage/declared-scenarios.ts は Playwright reporter 専用）
@@ -148,6 +149,16 @@ const layerOverrides = [
   },
   {
     excludeFiles: tests,
+    files: ["src/runner/storybook/**"],
+    rules: {
+      "file-contract/file-contract": contract({
+        imports: [{ from: "./*.ts" }, ...domain],
+        role: "runner/storybook（Storybook を import しない）",
+      }),
+    },
+  },
+  {
+    excludeFiles: tests,
     files: ["src/runner/playwright/**"],
     rules: {
       "file-contract/file-contract": contract({
@@ -220,6 +231,19 @@ const entryOverrides = [
           { from: "./vitest-meta.ts", typeOnly: true },
         ],
         role: "vitest reporter の入口（reporter.ts）",
+      }),
+    },
+  },
+  {
+    files: ["src/storybook.ts"],
+    rules: {
+      "file-contract/file-contract": contract({
+        exports: [
+          { kind: "constant", name: "specPlay" },
+          { kind: "type", name: "SpecPlay*" },
+        ],
+        imports: [{ from: "./runner/storybook/spec-play.ts" }],
+        role: "Storybook の入口（storybook.ts）",
       }),
     },
   },
@@ -342,6 +366,7 @@ export default defineConfig({
     "dist/**",
     "test/e2e/fixture/**",
     "test/e2e-playwright/fixture/**",
+    "test/e2e-storybook/fixture/**",
   ],
   jsPlugins: ["eslint-plugin-file-contract"],
   overrides: [
@@ -373,6 +398,7 @@ export default defineConfig({
               "vitest.ts",
               "vitest-meta.ts",
               "reporter.ts",
+              "storybook.ts",
               "playwright.ts",
               "playwright-reporter.ts",
               "cli.ts",
@@ -383,6 +409,7 @@ export default defineConfig({
               "usecase/*/*.ts",
               "lint/rules/*.ts",
               "runner/vitest/*.ts",
+              "runner/storybook/*.ts",
               "runner/playwright/*.ts",
             ],
             locale: "ja",

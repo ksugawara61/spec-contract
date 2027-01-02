@@ -5,3 +5,4 @@ dist/
 .DS_Store
 test/e2e/.tmp-*/
 test/e2e-playwright/.tmp-*/
+test/e2e-storybook/.tmp-*/
