@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.0.7
+
 - `spec-contract/storybook`: `specPlay(spec, key, { given, when, yields })` returns the play function of a Storybook story that implements one case, with the same phases and type rules as `specIt`. Every `run` receives the story's play context, typed from the story's `play` property. Once the phases pass, it adds a `"spec-contract"` report, which `@storybook/addon-vitest` copies to the test's `meta.reports`. It imports nothing from Storybook, and `storybook` is an optional peer dependency.
 - `specCoverageReporter`: a story covers the case in its `"spec-contract"` report, so stories and `specIt` tests are counted together. In `mode: "related"`, a stories file with a story that covers a case makes the spec file next to it checked.
 - `spec-contract/lint`: `no-expect-in-given-when`, `no-waiting-in-when`, `no-event-in-yields` and `use-expression-when` also check the phases of `specPlay`.
